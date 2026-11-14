@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +23,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.core.app.NotificationCompat;
@@ -29,7 +32,7 @@ import androidx.core.app.NotificationManagerCompat;
 import org.json.JSONObject;
 
 /**
- * Shows one random dhikr for a few seconds, silently.
+ * Shows one random dhikr for ten seconds, silently.
  *
  * With "display over other apps" allowed it is the app's own card, drawn over
  * whatever is on screen; otherwise (or on the lock screen) a silent heads-up
@@ -41,7 +44,7 @@ final class RandomDhikrPopup {
     static final String CHANNEL_ID = "random_dhikr_popup";
     /** Replaced by CHANNEL_ID: it had a sound, and a channel's sound cannot be changed. */
     static final String OLD_CHANNEL_ID = "random_dhikr_channel";
-    static final long VISIBLE_MS = 5000;
+    static final long VISIBLE_MS = 10000;
     private static final long FADE_MS = 250;
     private static final int NOTIFICATION_ID = 7301;
     private static final String DEFAULT_TITLE = "لا تنسى ذكر الله";
@@ -57,7 +60,7 @@ final class RandomDhikrPopup {
         // HIGH importance is what lets it pop up on screen; no sound, no vibration.
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID, "الذكر العشوائي / Random Dhikr", NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("بطاقة ذكر صامتة تظهر بضع ثوانٍ ثم تختفي");
+        channel.setDescription("بطاقة ذكر صامتة تظهر 10 ثوانٍ ثم تختفي");
         channel.setSound(null, null);
         channel.enableVibration(false);
         channel.enableLights(false);
@@ -118,6 +121,8 @@ final class RandomDhikrPopup {
             }).start();
         };
         card.setOnClickListener(v -> remove.run());
+        View close = card.findViewWithTag("random-dhikr-close");
+        if (close != null) close.setOnClickListener(v -> remove.run());
         card.setAlpha(0f);
         card.setTranslationY(-dp(context, 12));
         card.animate().alpha(1f).translationY(0f).setDuration(FADE_MS).start();
@@ -127,6 +132,8 @@ final class RandomDhikrPopup {
 
     /** Mirrors the in-app card in Layout.tsx: title, short yellow line, the dhikr. */
     private static View buildCard(Context context, String text, JSONObject style) {
+        FrameLayout frame = new FrameLayout(context);
+        frame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -169,7 +176,46 @@ final class RandomDhikrPopup {
         body.setMaxLines(4);
         body.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(body);
-        return card;
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        cardParams.setMargins(dp(context, 5), dp(context, 5), 0, 0);
+        frame.addView(card, cardParams);
+
+        boolean darkText = color(style, "textColor", "#FFFFFF") != Color.WHITE;
+        final int closeBackground = darkText ? Color.WHITE : Color.parseColor("#0F172A");
+        final int closeForeground = darkText ? Color.parseColor("#0F172A") : Color.WHITE;
+        View close = new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                float density = getResources().getDisplayMetrics().density;
+                canvas.save();
+                canvas.scale(density, density);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(closeBackground);
+                canvas.drawCircle(11, 11, 10.5f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(closeForeground);
+                paint.setStrokeWidth(1);
+                canvas.drawCircle(11, 11, 10.5f, paint);
+                paint.setStrokeWidth(3.5f);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                canvas.drawLine(8, 8, 14, 14, paint);
+                canvas.drawLine(14, 8, 8, 14, paint);
+                canvas.restore();
+            }
+        };
+        close.setTag("random-dhikr-close");
+        close.setContentDescription("إغلاق بطاقة الذكر");
+        close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        close.setFocusable(true);
+        close.setElevation(dp(context, 12));
+        close.setSoundEffectsEnabled(false);
+        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(dp(context, 44), dp(context, 44));
+        closeParams.gravity = Gravity.TOP | Gravity.LEFT;
+        frame.addView(close, closeParams);
+        frame.setSoundEffectsEnabled(false);
+        return frame;
     }
 
     private static void placeCard(Context context, WindowManager.LayoutParams params, String position) {

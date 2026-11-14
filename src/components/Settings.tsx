@@ -2039,8 +2039,11 @@ export const Settings: React.FC = () => {
                )}
              </div>
 
-             {/* Random dhikr is silent (client request), so it has no sound picker.
-                 On Android it may instead appear over other apps. */}
+             <div className="bg-white/5 p-3.5 rounded-xl border border-white/5 text-xs font-black text-white/95">
+               {t('random_adhkar_sound_silent', '🔕 صامت (بدون صوت)')}
+             </div>
+
+             {/* On Android the silent card may also appear over other apps. */}
              <RandomDhikrOverlayCard t={t} />
 
              {/* Theme Selection */}

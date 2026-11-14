@@ -310,22 +310,22 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
     
   }, [location.pathname, location.search]);
 
-  const [randomDhikr, setRandomDhikr] = useState<string | null>(null);
+  const [randomDhikr, setRandomDhikr] = useState<{ text: string; id: number } | null>(null);
 
   // Random Adhkar Banner triggered by PrayerNotificationManager
   useEffect(() => {
     if (settings._triggerRandomText) {
-      setRandomDhikr(settings._triggerRandomText);
+      setRandomDhikr({ text: settings._triggerRandomText, id: Date.now() });
       updateSettings({ _triggerRandomText: undefined });
     }
   }, [settings._triggerRandomText, updateSettings]);
 
-  // Hidden after five seconds, like the native card shown while the app is
+  // Hidden after ten seconds, like the native card shown while the app is
   // closed. Timed from the card itself: clearing the trigger above re-runs that
   // effect, which used to cancel the timer and leave the card up for good.
   useEffect(() => {
     if (!randomDhikr) return;
-    const timer = setTimeout(() => setRandomDhikr(null), 5000);
+    const timer = setTimeout(() => setRandomDhikr(null), 10000);
     return () => clearTimeout(timer);
   }, [randomDhikr]);
 
@@ -882,7 +882,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                   'crimson-sand': { bg: 'bg-amber-50 border-2 border-red-800 shadow-[0_0_15px_rgba(153,27,27,0.3)]', text: 'text-red-950', accent: 'text-red-800', glow: 'bg-amber-200', icon: 'bg-red-900/10' },
                   'frost-slate': { bg: 'bg-sky-100 border-2 border-slate-800 shadow-[0_0_15px_rgba(30,41,59,0.3)]', text: 'text-slate-900', accent: 'text-slate-700', glow: 'bg-sky-300', icon: 'bg-slate-900/10' },
                 };
-                const t = themes[theme] || themes.emerald;
+                const cardTheme = themes[theme] || themes.emerald;
                 
                 // If it's a light background theme, text and close buttons need to be dark
                 const lightThemes = ['clay-brown', 'yellow-dark', 'cyan-dark', 'pink-burgundy', 'mint-navy', 'orange-navy', 'matcha-forest', 'lavender-plum', 'crimson-sand', 'frost-slate'];
@@ -892,14 +892,14 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                   <>
                     {/* Glow Effect */}
                     <div 
-                      className={cn("absolute -inset-1 rounded-2xl blur-xl opacity-30 animate-pulse", t.glow)}
+                      className={cn("absolute -inset-1 rounded-2xl blur-xl opacity-30 animate-pulse", cardTheme.glow)}
                     />
                     
                     <div 
-                      className={cn("relative shadow-[0_15px_40px_rgba(0,0,0,0.6)] rounded-[1.2rem] py-3 px-4 border border-white/10 flex flex-col items-center text-center gap-1 overflow-hidden", t.bg)}
+                      className={cn("relative shadow-[0_15px_40px_rgba(0,0,0,0.6)] rounded-[1.2rem] py-3 px-4 border border-white/10 flex flex-col items-center text-center gap-1 overflow-hidden", cardTheme.bg)}
                     >
                       {/* Decorative Background Elements */}
-                      <div className={cn("absolute -right-8 -top-8 w-20 h-20 rounded-full opacity-10 blur-2xl", t.glow)} />
+                      <div className={cn("absolute -right-8 -top-8 w-20 h-20 rounded-full opacity-10 blur-2xl", cardTheme.glow)} />
                       
                       {/* Content Section - Centered */}
                       <div className="w-full pt-0.5">
@@ -913,22 +913,29 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                         </p>
                         {/* Bright Yellow Line */}
                         <div className="h-0.5 w-12 bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.6)] mx-auto mb-1.5 rounded-full" />
-                        <p className={cn("text-[13px] font-bold leading-tight px-1 drop-shadow-md", t.text)}>
-                          {randomDhikr}
+                        <p className={cn("text-[13px] font-bold leading-tight px-1 drop-shadow-md", cardTheme.text)}>
+                          {randomDhikr.text}
                         </p>
                       </div>
 
-                      {/* Close Button - Top Left */}
-                      <button 
-                        onClick={() => setRandomDhikr(null)}
-                        className={cn(
-                          "absolute top-2.5 left-2.5 w-6 h-6 flex items-center justify-center rounded-full transition-all shrink-0",
-                          isDarkTheme ? "bg-white/5 text-white/30 hover:text-white hover:bg-white/15" : "bg-black/5 text-black/30 hover:text-black hover:bg-black/10"
-                        )}
-                      >
-                        <X size={12} />
-                      </button>
                     </div>
+
+                      {/* 22px circle on the rounded border, with a 44px tap target.
+                          Outside the clipped card so its edge stays fully visible. */}
+                      <button 
+                        type="button"
+                        dir="ltr"
+                        aria-label={t('random_dhikr_close', 'إغلاق بطاقة الذكر')}
+                        onClick={() => setRandomDhikr(null)}
+                        className="absolute -top-[5px] -left-[5px] w-11 h-11 flex items-start justify-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                      >
+                        <span className={cn(
+                          "w-[22px] h-[22px] flex items-center justify-center rounded-full border shadow-sm transition-colors",
+                          isDarkTheme ? "bg-slate-900 text-white border-white/80 hover:bg-slate-800" : "bg-white text-slate-900 border-slate-900/80 hover:bg-slate-100"
+                        )}>
+                          <X size={12} strokeWidth={3.5} aria-hidden="true" />
+                        </span>
+                      </button>
                   </>
                 );
               })()}

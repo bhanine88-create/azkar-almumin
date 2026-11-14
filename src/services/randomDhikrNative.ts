@@ -1,9 +1,9 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { AppSettings } from '../types';
 
 /**
  * Random dhikr on Android is shown by the app's own native code
- * (android/.../RandomDhikrPlugin.java): a silent card for three seconds, over
+ * (android/.../RandomDhikrPlugin.java): a silent card for ten seconds, over
  * other apps when the user allows it, otherwise a silent notification that
  * removes itself. JS only hands it the plan and the card's colours.
  */
@@ -12,6 +12,8 @@ export interface RandomDhikrStatus {
   count: number;
   /** Next armed slot (epoch ms), or -1. */
   next: number;
+  /** Last slot consumed by Android, including a card shown over another app. */
+  lastShownAt?: number;
 }
 
 export interface RandomDhikrStyle {
@@ -27,7 +29,13 @@ export interface RandomDhikrStyle {
 }
 
 interface RandomDhikrPlugin {
-  schedule(options: { items: { at: number; text: string }[]; style: RandomDhikrStyle }): Promise<RandomDhikrStatus>;
+  schedule(options: {
+    items: { at: number; text: string }[];
+    style: RandomDhikrStyle;
+    recurrence: { interval: number; quietEnabled: boolean; quietStart: string; quietEnd: string; texts: string[] };
+  }): Promise<RandomDhikrStatus>;
+  show(options: { text: string; style: RandomDhikrStyle }): Promise<void>;
+  addListener(event: 'dhikr', listener: (data: { text: string; at: number }) => void): Promise<PluginListenerHandle>;
   cancel(): Promise<RandomDhikrStatus>;
   getStatus(): Promise<RandomDhikrStatus>;
   openOverlaySettings(): Promise<void>;
@@ -36,6 +44,14 @@ interface RandomDhikrPlugin {
 export const RandomDhikr = registerPlugin<RandomDhikrPlugin>('RandomDhikr');
 
 export const isRandomDhikrNativeAvailable = () => Capacitor.getPlatform() === 'android';
+
+/** The alarm also delivers to the foreground WebView, whose JS timer may be paused. */
+export function onNativeRandomDhikr(show: (data: { text: string; at: number }) => void): () => void {
+  if (!isRandomDhikrNativeAvailable()) return () => {};
+  const handle = RandomDhikr.addListener('dhikr', show);
+  handle.catch(err => console.warn('[RandomDhikr] listener failed:', err));
+  return () => { handle.then(h => h.remove()).catch(() => {}); };
+}
 
 const WHITE = '#FFFFFF';
 const SLATE_900 = '#0F172A';

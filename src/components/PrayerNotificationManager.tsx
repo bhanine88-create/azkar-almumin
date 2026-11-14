@@ -27,6 +27,7 @@ import { adhkarNotificationController } from '../services/adhkarNotificationCont
 import { useGlobalAudio } from '../context/GlobalAudioContext';
 import { PRAYER_LOCATION_EVENT, resolvePrayerLocationIfNeeded } from '../services/prayerLocation';
 import { onReminderCardRoute } from '../services/reminderCardNative';
+import { RandomDhikr, isRandomDhikrNativeAvailable, onNativeRandomDhikr, randomDhikrStyle } from '../services/randomDhikrNative';
 
 /**
  * Marks that the permissions explainer has been shown once on this install.
@@ -278,6 +279,8 @@ export const PrayerNotificationManager: React.FC = () => {
     settings.randomAdhkarQuietStart,
     settings.randomAdhkarQuietEnd,
     settings.randomAdhkarNotificationType,
+    settings.randomAdhkarTheme,
+    settings.randomAdhkarPosition,
     settings.customRandomAdhkar
   ]);
 
@@ -395,6 +398,17 @@ export const PrayerNotificationManager: React.FC = () => {
 
   // "Read now" on a floating adhkar reminder card opened the app: show that page.
   useEffect(() => onReminderCardRoute(route => navigate(route)), []);
+
+  useEffect(() => onNativeRandomDhikr(({ text, at }) => {
+    const current = settingsRef.current;
+    if (!current.notificationsEnabled || !current.randomAdhkarEnabled ||
+        current.randomAdhkarNotificationType === 'system' || !text ||
+        Math.abs(Date.now() - at) > 60000) return;
+    const slotKey = String(Math.floor(at / 60000));
+    if (lastRandomSlotRef.current === slotKey) return;
+    lastRandomSlotRef.current = slotKey;
+    updateSettings({ _triggerRandomText: text });
+  }), [updateSettings]);
 
   // Find the user's location if it has never been found (it would otherwise
   // stay on the Makkah fallback): at start-up and whenever the network returns.
@@ -559,24 +573,46 @@ export const PrayerNotificationManager: React.FC = () => {
       // On the same clock slots as the native schedule (every N minutes from
       // midnight), not N minutes after the app happened to open, so the banner
       // and the system notification arrive on the same minute.
-      if (settings.randomAdhkarEnabled && settings.customRandomAdhkar?.length) {
+      if (document.visibilityState === 'visible' && settings.randomAdhkarEnabled && settings.customRandomAdhkar?.length) {
         const intervalMinutes = Math.max(5, settings.randomAdhkarInterval || 30);
-        const slotKey = nowDateStr;
+        const slotKey = String(Math.floor(localNow.getTime() / 60000));
 
         if (nowTimeMinutes % intervalMinutes === 0 && lastRandomSlotRef.current !== slotKey &&
             Date.now() - mountTimeRef.current >= 2500) {
-          lastRandomSlotRef.current = slotKey;
-
           // Check Quiet Hours
           if (settings.randomAdhkarQuietHoursEnabled) {
             const inQuiet = isInQuietHours(currentH, currentM, settings.randomAdhkarQuietStart || '23:00', settings.randomAdhkarQuietEnd || '06:30');
             if (inQuiet) {
+              lastRandomSlotRef.current = slotKey;
               return; // Silently skip during quiet hours
             }
           }
 
-          // Same text as the native card for this slot.
-          triggerRandomDhikrNotification(dhikrForSlot(settings.customRandomAdhkar, new Date()));
+          const list = settings.customRandomAdhkar;
+          const showSlot = () => {
+            const current = settingsRef.current;
+            if (document.visibilityState !== 'visible' || !current.notificationsEnabled ||
+                !current.randomAdhkarEnabled || current.customRandomAdhkar !== list ||
+                current.randomAdhkarInterval !== settings.randomAdhkarInterval ||
+                current.randomAdhkarNotificationType !== settings.randomAdhkarNotificationType ||
+                lastRandomSlotRef.current === slotKey || String(Math.floor(Date.now() / 60000)) !== slotKey) return;
+            lastRandomSlotRef.current = slotKey;
+            triggerRandomDhikrNotification(dhikrForSlot(list, localNow));
+          };
+          if (isRandomDhikrNativeAvailable()) {
+            // Returning from another app during the slot's minute must not
+            // repeat a card Android already showed there. Do not claim the JS
+            // slot until this check finishes: a native event can arrive first.
+            RandomDhikr.getStatus().then(status => {
+              if (String(Math.floor((status.lastShownAt || 0) / 60000)) === slotKey) {
+                lastRandomSlotRef.current = slotKey;
+                return;
+              }
+              showSlot();
+            }).catch(() => showSlot());
+          } else {
+            showSlot();
+          }
         }
       }
     };
@@ -816,13 +852,22 @@ export const PrayerNotificationManager: React.FC = () => {
 
     // Random dhikr is silent by the client's request: no sound, the card only.
 
-    // System Native Notification
+    // Use the silent Android card, never the helper's audible prayer channel.
     const notifType = settings.randomAdhkarNotificationType || 'both';
-    if ((notifType === 'both' || notifType === 'system') && "Notification" in window && Notification.permission === "granted") {
-      triggerSafeNotification('ذكر الله 🌟', {
-        body: selectedDhikr,
-        icon: '/logo-192.png'
-      });
+    if (notifType === 'both' || notifType === 'system') {
+      if (isRandomDhikrNativeAvailable()) {
+        // Foreground 'both' is rendered below, so there is only one card.
+        if (notifType === 'system') {
+          RandomDhikr.show({ text: selectedDhikr, style: randomDhikrStyle(settings) })
+            .catch(err => console.warn('[RandomDhikr] Preview failed:', err));
+        }
+      } else if ("Notification" in window && Notification.permission === "granted") {
+        triggerSafeNotification('ذكر الله 🌟', {
+          body: selectedDhikr,
+          icon: '/logo-192.png',
+          silent: true
+        });
+      }
     }
 
     // In-App Toast / Banner Modal

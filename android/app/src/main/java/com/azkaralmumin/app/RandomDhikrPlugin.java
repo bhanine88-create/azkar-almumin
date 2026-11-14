@@ -13,12 +13,22 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.lang.ref.WeakReference;
 
 /** JS side: src/services/randomDhikrNative.ts. */
 @CapacitorPlugin(name = "RandomDhikr")
 public class RandomDhikrPlugin extends Plugin {
+    private static WeakReference<RandomDhikrPlugin> instance = new WeakReference<>(null);
+    private static JSObject pendingDhikr;
     @Override
     public void load() {
+        synchronized (RandomDhikrPlugin.class) {
+            instance = new WeakReference<>(this);
+            if (pendingDhikr != null) {
+                notifyListeners("dhikr", pendingDhikr, true);
+                pendingDhikr = null;
+            }
+        }
         RandomDhikrPopup.ensureChannel(getContext());
     }
 
@@ -38,9 +48,37 @@ public class RandomDhikrPlugin extends Plugin {
                 clean.put(item);
             }
         }
-        RandomDhikrSchedule.save(getContext(), clean, style);
+        RandomDhikrSchedule.save(getContext(), clean, style, call.getObject("recurrence"));
         RandomDhikrSchedule.armNext(getContext());
         call.resolve(status());
+    }
+
+    /** Manual system-card preview, using the same silent path as alarms. */
+    @PluginMethod
+    public void show(PluginCall call) {
+        String text = call.getString("text", "");
+        JSObject style = call.getObject("style", new JSObject());
+        getActivity().runOnUiThread(() -> RandomDhikrPopup.show(getContext(), text, style, () -> {}));
+        call.resolve();
+    }
+
+    static synchronized boolean emitDhikr(String text, long at) {
+        JSObject data = new JSObject();
+        data.put("text", text);
+        data.put("at", at);
+        RandomDhikrPlugin plugin = instance.get();
+        // Opening the app at a slot must not lose it between Activity resume
+        // and React attaching its listener. JS drops events older than a minute.
+        if (plugin == null) pendingDhikr = data;
+        else plugin.notifyListeners("dhikr", data, true);
+        return true;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        synchronized (RandomDhikrPlugin.class) {
+            if (instance.get() == this) instance = new WeakReference<>(null);
+        }
     }
 
     @PluginMethod
@@ -79,6 +117,7 @@ public class RandomDhikrPlugin extends Plugin {
         result.put("canDrawOverlays", Settings.canDrawOverlays(getContext()));
         result.put("count", RandomDhikrSchedule.items(getContext()).length());
         result.put("next", RandomDhikrSchedule.nextAt(getContext(), System.currentTimeMillis()));
+        result.put("lastShownAt", RandomDhikrSchedule.lastShownAt(getContext()));
         return result;
     }
 }

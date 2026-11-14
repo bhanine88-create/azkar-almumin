@@ -38,8 +38,8 @@ android {
 
         // Bump versionCode for EVERY upload to Play — Google rejects a reused
         // one, and it can never be lowered again.
-        versionCode 21
-        versionName "1.0.10"
+        versionCode 22
+        versionName "1.0.11"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

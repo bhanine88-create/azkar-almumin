@@ -170,7 +170,7 @@ export const OFFICIAL_DEFAULT_SETTINGS: AppSettings = {
   randomAdhkarQuietHoursEnabled: true,
   randomAdhkarQuietStart: '23:00',
   randomAdhkarQuietEnd: '06:30',
-  randomAdhkarSound: 'default',
+  randomAdhkarSound: 'silent',
   randomAdhkarNotificationType: 'both',
   randomAdhkarTheme: 'emerald',
   prayerNotificationsEnabled: true,
@@ -416,6 +416,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
+        // Retire saved random-dhikr ringtones; this reminder is always silent.
+        parsed.randomAdhkarSound = 'silent';
         
         // Scrub internal triggers to prevent them from firing on every app load
         delete parsed._triggerRandom;

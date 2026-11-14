@@ -391,10 +391,10 @@ const RANDOM_SLOT_LIMIT = 1500;
 
 /**
  * Random dhikr is shown by the app's own native code rather than scheduled as a
- * notification: the client wants a silent card on screen for three seconds, over
+ * notification: the client wants a silent card on screen for ten seconds, over
  * other apps when allowed, and nothing left behind in the shade. A single alarm
- * walks the plan, so it takes none of the MAX_SCHEDULED budget. Rewriting it is
- * one small write and one alarm, so it is simply rewritten on every sync.
+ * computes each next slot from a saved recurrence rule without expiring, so it
+ * takes none of the MAX_SCHEDULED budget. The finite plan supports older APKs.
  */
 async function syncRandomDhikr(settings: AppSettings): Promise<void> {
   if (!isRandomDhikrNativeAvailable()) return;
@@ -407,7 +407,18 @@ async function syncRandomDhikr(settings: AppSettings): Promise<void> {
     }
     const items = randomDhikrSlots(settings, new Date(), DAYS_TO_SCHEDULE, RANDOM_SLOT_LIMIT)
       .map(at => ({ at: at.getTime(), text: dhikrForSlot(list, at) }));
-    await RandomDhikr.schedule({ items, style: randomDhikrStyle(settings) });
+    await RandomDhikr.schedule({
+      items, style: randomDhikrStyle(settings),
+      // New Android builds recur without waiting for the app to reopen.
+      // Keep finite items for compatibility with earlier installed APKs.
+      recurrence: {
+        interval: Math.max(5, settings.randomAdhkarInterval || 30),
+        quietEnabled: !!settings.randomAdhkarQuietHoursEnabled,
+        quietStart: settings.randomAdhkarQuietStart || '23:00',
+        quietEnd: settings.randomAdhkarQuietEnd || '06:30',
+        texts: list,
+      },
+    });
   } catch (err) {
     console.warn('[RandomDhikr] Failed to schedule random dhikr:', err);
   }

@@ -12,6 +12,9 @@ import android.content.Intent;
 public class RandomDhikrBootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+            RandomDhikrSchedule.resetClock(context.getApplicationContext());
+        }
         RandomDhikrSchedule.armNext(context.getApplicationContext());
         ReminderCardSchedule.armNext(context.getApplicationContext());
     }

@@ -43,7 +43,7 @@ export function RandomDhikrOverlayCard({ t, description }: {
         </span>
       </div>
       <p className="text-[11px] font-bold text-white/70 leading-relaxed">
-        {description ?? t('random_overlay_desc', 'تظهر بطاقة الذكر على شاشة الهاتف 3 ثوانٍ ثم تختفي، بدون صوت، حتى والتطبيق مغلق. بدون هذا الإذن يظهر إشعار صامت يختفي بعد 3 ثوانٍ.')}
+        {description ?? t('random_overlay_desc', 'تظهر بطاقة الذكر على شاشة الهاتف 10 ثوانٍ ثم تختفي، بدون صوت، حتى والتطبيق مغلق. بدون هذا الإذن يظهر إشعار صامت يختفي بعد 10 ثوانٍ.')}
       </p>
       {allowed ? (
         <div className="flex items-center gap-1.5 text-[11px] font-black text-emerald-300">

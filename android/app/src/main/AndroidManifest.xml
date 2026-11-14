@@ -108,7 +108,7 @@
          scheduled alarm is lost when the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- The random dhikr card is drawn over other apps for three seconds when
+    <!-- The random dhikr card is drawn over other apps for ten seconds when
          the user allows "Display over other apps" (Settings offers it with the
          reason). Without it a silent, self-removing notification is used. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
