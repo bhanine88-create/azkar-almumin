@@ -995,7 +995,7 @@
   "official_app_icon_desc": "Официальный утверждённый фирменный стиль приложения «Азкар аль-Мумин»",
   "official_app_icon_title": "Официальный логотип и значок приложения",
   "official_logo": "Официальный логотип",
-  "official_logo_protected_notice": "Официальный логотип защищён и предназначен для личного использования и использования в приложении.",
+  "official_logo_protected_notice": "Официальный логотип Azkar Al-Mumin. Ссылка Google Play: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "Оригинальный официальный логотип",
   "offline_about_desc": "Данные хранятся в кэше браузера. При использовании приватного режима или очистке данных браузера эти файлы могут быть удалены.",
   "offline_about_title": "О работе без интернета",
@@ -3682,5 +3682,7 @@
   "nav_quran": "Коран",
   "nav_library": "Разделы",
   "nav_tasbih": "Тасбих",
-  "nav_settings": "Опции"
+  "nav_settings": "Опции",
+  "google_play_available": "Доступно в Google Play",
+  "rate_on_google_play": "Оценить в Google Play"
 }

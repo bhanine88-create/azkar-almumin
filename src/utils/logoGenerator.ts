@@ -1,4 +1,5 @@
-// Utility for generating official branding card for Athkar Al-Mumin App containing official logo & website URL
+import { GOOGLE_PLAY_URL } from '../lib/appLinks';
+// Utility for generating the official branding card and Google Play download link.
 
 function drawRoundRect(
   ctx: CanvasRenderingContext2D,
@@ -26,7 +27,7 @@ function drawRoundRect(
   }
 }
 
-export const OFFICIAL_APP_URL = 'https://azkaralmumin.netlify.app';
+export const OFFICIAL_APP_URL = GOOGLE_PLAY_URL;
 
 export const generateOfficialLogoCard = async (
   logoUrl: string = '/logo-512.png',

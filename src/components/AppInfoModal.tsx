@@ -5,6 +5,7 @@ import { AppIcon } from './ui/AppIcon';
 import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 import { shareContent } from '../lib/utils';
+import { GOOGLE_PLAY_URL, openGooglePlay } from '../lib/appLinks';
 
 interface AppInfoModalProps {
   isOpen: boolean;
@@ -20,12 +21,12 @@ export const AppInfoModal: React.FC<AppInfoModalProps> = ({ isOpen, onClose }) =
       'app_share_full_text',
       'حمل تطبيق أذكار المؤمن وتمتع بتجربة إيمانية فريدة مع الأذكار، القرآن الكريم، المسبحة الإلكترونية والمزيد. تطبيق خالي من الإعلانات تماماً ومصمم براحة للمستخدم.'
     );
-    const shareUrl = "https://azkaralmumin.netlify.app";
+    const shareUrl = GOOGLE_PLAY_URL;
     await shareContent(t('app_name', 'أذكار المؤمن'), shareText, shareUrl);
   };
 
   const handleRate = () => {
-    alert(t('thank_you_rating', 'شكراً لتقييمك التطبيق!'));
+    void openGooglePlay();
   };
 
   return (
@@ -76,6 +77,9 @@ export const AppInfoModal: React.FC<AppInfoModalProps> = ({ isOpen, onClose }) =
                 )}
               </p>
 
+              <button type="button" onClick={() => void openGooglePlay()} className="mb-4 rounded-xl bg-slate-950 text-white px-4 py-2 text-xs font-bold">
+                {t('google_play_available', 'متوفر الآن على Google Play Store')}
+              </button>
               {/* Actions Grid */}
               <div className="grid grid-cols-2 gap-3 w-full mb-6">
                 <button 

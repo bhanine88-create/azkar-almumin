@@ -994,7 +994,7 @@
   "official_app_icon_desc": "Preview and customize the icon on your phone and app",
   "official_app_icon_title": "ایپ کا سرکاری لوگو اور آئیکن",
   "official_logo": "سرکاری لوگو",
-  "official_logo_protected_notice": "سرکاری لوگو محفوظ ہے اور ذاتی و ایپ کے استعمال کے لیے ہے۔",
+  "official_logo_protected_notice": "اذکار المؤمن کا مستند لوگو۔ Google Play کا ربط: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "اصل سرکاری لوگو",
   "offline_about_desc": "ڈیٹا براؤزر کے کیشے میں محفوظ کیا جاتا ہے۔ پرائیویٹ براؤزنگ استعمال کرنے یا براؤزر کا ڈیٹا صاف کرنے پر یہ فائلیں حذف ہو سکتی ہیں۔",
   "offline_about_title": "آف لائن رسائی کے بارے میں",
@@ -3682,5 +3682,7 @@
   "nav_quran": "قرآن",
   "nav_library": "لائبریری",
   "nav_tasbih": "تسبیح",
-  "nav_settings": "ترتیبات"
+  "nav_settings": "ترتیبات",
+  "google_play_available": "Google Play پر دستیاب",
+  "rate_on_google_play": "Google Play پر درجہ دیں"
 }

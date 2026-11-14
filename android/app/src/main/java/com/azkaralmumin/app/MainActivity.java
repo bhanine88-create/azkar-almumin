@@ -59,6 +59,7 @@ public class MainActivity extends BridgeActivity {
             androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
         }
         registerPlugin(RandomDhikrPlugin.class);
+        registerPlugin(OfficialStorePlugin.class);
         registerPlugin(MushafPlugin.class);
         registerPlugin(ReminderCardPlugin.class);
         super.onCreate(savedInstanceState);

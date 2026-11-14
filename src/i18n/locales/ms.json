@@ -994,7 +994,7 @@
   "official_app_icon_desc": "Preview and customize the icon on your phone and app",
   "official_app_icon_title": "Logo & Ikon Rasmi Aplikasi",
   "official_logo": "Logo Rasmi",
-  "official_logo_protected_notice": "Logo rasmi dilindungi dan bertujuan untuk kegunaan peribadi dan aplikasi.",
+  "official_logo_protected_notice": "Logo rasmi Azkar Al-Mumin. Pautan Google Play: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "Logo Rasmi Asal",
   "offline_about_desc": "Data disimpan dalam cache penyemak imbas. Menggunakan mod peribadi atau memadam data mungkin memadamkan fail-fail ini.",
   "offline_about_title": "Mengenai Akses Luar Talian",
@@ -3682,5 +3682,7 @@
   "nav_quran": "Quran",
   "nav_library": "Pustaka",
   "nav_tasbih": "Tasbih",
-  "nav_settings": "Tetapan"
+  "nav_settings": "Tetapan",
+  "google_play_available": "Tersedia di Google Play",
+  "rate_on_google_play": "Nilai di Google Play"
 }

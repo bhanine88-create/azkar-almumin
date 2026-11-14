@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import moment from 'moment-hijri';
+import { prepareAppShare } from './appLinks';
 
 // Set locale to Arabic for moment
 moment.locale('ar-SA');
@@ -469,19 +470,21 @@ export function triggerHaptic(type: 'light' | 'medium' | 'heavy' | 'success' | '
  * If both fail or are not available, it copies the text to the clipboard.
  */
 export async function shareContent(title: string, text: string, url?: string): Promise<void> {
+  const payload = prepareAppShare(title, text);
   // Try Capacitor Share first
   try {
     const canShare = await Share.canShare();
     if (canShare.value) {
       await Share.share({
         title,
-        text,
-        url: url || window.location.href,
+        text: payload.text,
+        url: payload.url,
         dialogTitle: 'مشاركة عبر',
       });
       return;
     }
   } catch (err) {
+    if (/cancel|abort/i.test(String((err as any)?.message || ''))) return;
     console.warn("Capacitor Share unavailable or failed:", err);
   }
 
@@ -490,8 +493,8 @@ export async function shareContent(title: string, text: string, url?: string): P
     try {
       await navigator.share({
         title,
-        text,
-        url: url || window.location.href,
+        text: payload.text,
+        url: payload.url,
       });
       return;
     } catch (err: any) {
@@ -501,12 +504,12 @@ export async function shareContent(title: string, text: string, url?: string): P
         err?.message?.toLowerCase().includes("abort");
       if (!isCancellation) {
         console.warn("Web Share API failed, falling back to clipboard:", err);
-        await copyTextToClipboard(text);
+        await copyTextToClipboard(payload.clipboardText);
       }
       return;
     }
   }
 
   // Final fallback
-  await copyTextToClipboard(text);
+  await copyTextToClipboard(payload.clipboardText);
 }

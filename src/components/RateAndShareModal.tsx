@@ -4,6 +4,7 @@ import { Star, Share2, Heart, X, Check, Copy, ExternalLink, ThumbsUp } from 'luc
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { shareContent, copyTextToClipboard, triggerHaptic } from '../lib/utils';
+import { GOOGLE_PLAY_URL, openGooglePlay } from '../lib/appLinks';
 
 interface RateAndShareModalProps {
   isOpen: boolean;
@@ -21,7 +22,7 @@ export const RateAndShareModal: React.FC<RateAndShareModalProps> = ({ isOpen, on
 
   if (!isOpen) return null;
 
-  const appShareUrl = 'https://azkaralmumin.netlify.app';
+  const appShareUrl = GOOGLE_PLAY_URL;
   const appShareText = t('md_rate_share_text', '✨ أنصحك بتحميل تطبيق "أذكار المؤمن" - رفيقك الروحي الشامل للقرآن الكريم، مواقيت الصلاة، الأذكار والمسبحة الذكية مجاناً بالكامل وبدون إعلانات: {{url}}', { url: appShareUrl });
 
   const handleShare = async () => {
@@ -145,6 +146,9 @@ export const RateAndShareModal: React.FC<RateAndShareModalProps> = ({ isOpen, on
 
             {/* Share Buttons */}
             <div className="space-y-2.5">
+              <button type="button" onClick={() => void openGooglePlay()} className="w-full py-3 bg-amber-500 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2">
+                <ExternalLink size={16} />{t('rate_on_google_play', 'التقييم في Google Play')}
+              </button>
               <button
                 type="button"
                 onClick={handleShare}

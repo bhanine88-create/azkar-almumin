@@ -10,6 +10,7 @@ import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { useSmartNavigation } from '../lib/navigation';
 import { BackButton } from './ui/BackButton';
+import { GOOGLE_PLAY_URL, prepareAppShare } from '../lib/appLinks';
 
 export const SadaqahJariyah: React.FC = () => {
   const { settings } = useAppContext();
@@ -35,7 +36,7 @@ export const SadaqahJariyah: React.FC = () => {
   }, []);
 
   const getAppShareUrl = () => {
-    return 'https://azkaralmumin.netlify.app';
+    return GOOGLE_PLAY_URL;
   };
 
   const handleShareApp = async (customMessage?: string) => {
@@ -47,7 +48,7 @@ export const SadaqahJariyah: React.FC = () => {
   };
 
   const copyToClipboard = (text: string, sectionId: string) => {
-    navigator.clipboard.writeText(text).then(() => {
+    navigator.clipboard.writeText(prepareAppShare('أذكار المؤمن', text).clipboardText).then(() => {
       setCopiedSection(sectionId);
       setIsCopied(true);
       setTimeout(() => {
@@ -62,7 +63,8 @@ export const SadaqahJariyah: React.FC = () => {
     const text = customMessage || 
       t('sj_msg_wa', '🌱 *مشروع الصدقة الجارية - تطبيق أذكار المؤمن*\n\nتطبيق إسلامي جامع بدون إعلانات للقرآن والأذكار والرقية والمحاضرات.\n\nساهم في نشر الخير واحتسب ثوابه ليكون لك صدقة جارية:\n{{url}}', { url: shareUrl });
     
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    const shareText = prepareAppShare('أذكار المؤمن', text).clipboardText;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
   };
 
   const getDedicationTitle = () => {

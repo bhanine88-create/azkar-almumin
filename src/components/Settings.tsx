@@ -38,6 +38,7 @@ import { useSmartNavigation } from '../lib/navigation';
 import { useChallengeTracker } from '../hooks/useChallengeTracker';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem, safeLocalStorageLength, safeLocalStorageKey, safeLocalStorageClear } from "../utils/storage";
 import { generateOfficialLogoCard, OFFICIAL_APP_URL } from '../utils/logoGenerator';
+import { GOOGLE_PLAY_URL, openGooglePlay } from '../lib/appLinks';
 
 import { useGlobalAudio } from '../context/GlobalAudioContext';
 
@@ -422,7 +423,7 @@ export const Settings: React.FC = () => {
       currentOrigin = window.location.href.split('?')[0].split('#')[0];
     }
     
-    const shareUrl = 'https://azkaralmumin.netlify.app';
+    const shareUrl = GOOGLE_PLAY_URL;
 
     await shareContent(
       t('share_app_title' as any) || 'تطبيق أذكار المؤمن',
@@ -1066,7 +1067,7 @@ export const Settings: React.FC = () => {
               <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-500/20 text-emerald-200/90 text-xs">
                 <ShieldCheck size={16} className="shrink-0 text-emerald-400" />
                 <p className="text-[11px] font-bold leading-relaxed">
-                  {t('official_logo_protected_notice', 'شعار "أذكار المؤمن" محمي ومعتمد ومرفق بالموقع الرسمي https://azkaralmumin.netlify.app لضمان توثيق الهوية.')}
+                  {t('official_logo_protected_notice', `شعار أذكار المؤمن معتمد، ورابط التطبيق الرسمي على Google Play: ${GOOGLE_PLAY_URL}`)}
                 </p>
               </div>
             </div>
@@ -2826,6 +2827,9 @@ export const Settings: React.FC = () => {
           label={t('rate_app_title', 'تقييم تجربة التطبيق')}
         >
           <div className="space-y-5 text-right">
+            <button type="button" onClick={() => void openGooglePlay()} className="w-full py-3 rounded-xl bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-2">
+              <ExternalLink size={16} />{t('rate_on_google_play', 'التقييم في Google Play')}
+            </button>
             {userRating === null ? (
               <div className="space-y-4">
                 <p className="text-xs sm:text-sm font-bold text-white/90 leading-relaxed">

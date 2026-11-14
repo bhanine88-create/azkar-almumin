@@ -995,7 +995,7 @@
   "official_app_icon_desc": "Certified visual identity of Athkar Al-Mumen",
   "official_app_icon_title": "Official App Logo & Icon",
   "official_logo": "Official Logo",
-  "official_logo_protected_notice": "The official logo is protected and intended for personal and app use.",
+  "official_logo_protected_notice": "Official Azkar Al-Mumin logo. Google Play app link: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "Original Official Logo",
   "offline_about_desc": "Data is stored in browser cache. Using private browsing mode or clearing browser data may delete these files.",
   "offline_about_title": "About Offline Access",
@@ -3682,5 +3682,7 @@
   "nav_quran": "Quran",
   "nav_library": "Library",
   "nav_tasbih": "Tasbih",
-  "nav_settings": "Settings"
+  "nav_settings": "Settings",
+  "google_play_available": "Available on Google Play",
+  "rate_on_google_play": "Rate on Google Play"
 }

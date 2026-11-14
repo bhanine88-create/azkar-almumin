@@ -994,7 +994,7 @@
   "official_app_icon_desc": "Preview and customize the icon on your phone and app",
   "official_app_icon_title": "অ্যাপের অফিসিয়াল লোগো ও আইকন",
   "official_logo": "অফিসিয়াল লোগো",
-  "official_logo_protected_notice": "অফিসিয়াল লোগোটি সংরক্ষিত এবং ব্যক্তিগত ও অ্যাপ ব্যবহারের জন্য নির্ধারিত।",
+  "official_logo_protected_notice": "Azkar Al-Mumin-এর অফিসিয়াল লোগো। Google Play লিঙ্ক: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "মূল অফিসিয়াল লোগো",
   "offline_about_desc": "ডেটা ব্রাউজারের ক্যাশে সংরক্ষিত থাকে। প্রাইভেট ব্রাউজিং বা ব্রাউজার ডেটা মুছে ফেললে এই ফাইলগুলি মুছে যেতে পারে।",
   "offline_about_title": "অফলাইন অ্যাক্সেস সম্পর্কে",
@@ -3682,5 +3682,7 @@
   "nav_quran": "কুরআন",
   "nav_library": "লাইব্রেরি",
   "nav_tasbih": "তাসবিহ",
-  "nav_settings": "সেটিংস"
+  "nav_settings": "সেটিংস",
+  "google_play_available": "Google Play-তে পাওয়া যায়",
+  "rate_on_google_play": "Google Play-তে রেটিং দিন"
 }

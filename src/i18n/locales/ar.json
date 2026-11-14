@@ -995,7 +995,7 @@
   "official_app_icon_desc": "الهوية البصرية الرسمية المعتمدة لتطبيق أذكار المؤمن",
   "official_app_icon_title": "شعار وأيقونة التطبيق الرسمية",
   "official_logo": "الشعار الرسمي",
-  "official_logo_protected_notice": "الشعار الرسمي محمي ومخصص للاستخدام الشخصي والتطبيقي.",
+  "official_logo_protected_notice": "شعار أذكار المؤمن معتمد، ورابط التطبيق الرسمي على Google Play: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "الشعار الرسمي الأصلي",
   "offline_about_desc": "يتم تخزين البيانات في ذاكرة التخزين المؤقت للمتصفح. عند استخدام \"وضع التصفح الخاص\" أو حذف بيانات المتصفح، قد يتم حذف هذه الملفات.",
   "offline_about_title": "حول الوصول دون اتصال",
@@ -3682,5 +3682,7 @@
   "nav_quran": "القرآن",
   "nav_library": "المكتبة",
   "nav_tasbih": "المسبحة",
-  "nav_settings": "الإعدادات"
+  "nav_settings": "الإعدادات",
+  "google_play_available": "متوفر الآن على Google Play Store",
+  "rate_on_google_play": "التقييم في Google Play"
 }

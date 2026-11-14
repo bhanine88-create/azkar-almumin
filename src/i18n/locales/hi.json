@@ -995,7 +995,7 @@
   "official_app_icon_desc": "अज़कार अल-मोमिन की मान्य आधिकारिक विज़ुअल पहचान",
   "official_app_icon_title": "ऐप का आधिकारिक लोगो और आइकन",
   "official_logo": "आधिकारिक लोगो",
-  "official_logo_protected_notice": "आधिकारिक लोगो सुरक्षित है और व्यक्तिगत व ऐप उपयोग के लिए है।",
+  "official_logo_protected_notice": "अज़कार अल-मोमिन का आधिकारिक लोगो। Google Play लिंक: https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "मूल आधिकारिक लोगो",
   "offline_about_desc": "डेटा ब्राउज़र कैश में सहेजा जाता है। प्राइवेट ब्राउज़िंग इस्तेमाल करने या ब्राउज़र डेटा मिटाने पर ये फ़ाइलें हट सकती हैं।",
   "offline_about_title": "ऑफ़लाइन उपयोग के बारे में",
@@ -3682,5 +3682,7 @@
   "nav_quran": "क़ुरआन",
   "nav_library": "पुस्तकालय",
   "nav_tasbih": "तस्बीह",
-  "nav_settings": "सेटिंग्स"
+  "nav_settings": "सेटिंग्स",
+  "google_play_available": "Google Play पर उपलब्ध",
+  "rate_on_google_play": "Google Play पर रेटिंग दें"
 }

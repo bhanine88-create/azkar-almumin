@@ -994,7 +994,7 @@
   "official_app_icon_desc": "Aperçu et personnalisation de l'icône sur votre téléphone",
   "official_app_icon_title": "Logo et icône officielle de l'application",
   "official_logo": "Logo officiel",
-  "official_logo_protected_notice": "Le logo officiel est protégé et destiné à un usage personnel et pour l'application.",
+  "official_logo_protected_notice": "Logo officiel Azkar Al-Mumin. Lien Google Play : https://play.google.com/store/apps/details?id=com.azkar.almumin",
   "official_original_logo": "Logo officiel original",
   "offline_about_desc": "Les données sont stockées dans le cache du navigateur. En navigation privée ou en effaçant les données du navigateur, ces fichiers peuvent être supprimés.",
   "offline_about_title": "À propos de l'accès hors ligne",
@@ -3682,5 +3682,7 @@
   "nav_quran": "Coran",
   "nav_library": "Biblio",
   "nav_tasbih": "Tasbih",
-  "nav_settings": "Réglages"
+  "nav_settings": "Réglages",
+  "google_play_available": "Disponible sur Google Play",
+  "rate_on_google_play": "Évaluer sur Google Play"
 }
