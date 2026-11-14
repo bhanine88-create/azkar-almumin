@@ -1,3 +1,4 @@
+import { prayerTimeline } from '../services/prayerTimeline';
 import { BackButton } from './ui/BackButton';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -342,7 +343,7 @@ export const PrayerTimes: React.FC = () => {
     totalSeconds: number;
     maxSeconds: number;
     nextPrayerKey: string;
-    currentPrayerKey: string;
+    currentPrayerKey: string | null;
     progress: number;
   } | null>(null);
 
@@ -725,103 +726,25 @@ export const PrayerTimes: React.FC = () => {
     detectLocation('gps');
   };
 
-  // Real-time ticking effect
-  const completedPrayersTodayRef = useRef(completedPrayersToday);
+  // One clock determines both the countdown and every capsule state.
+  // Completion marks are independent of the next chronological prayer.
   useEffect(() => {
-    completedPrayersTodayRef.current = completedPrayersToday;
-  }, [completedPrayersToday]);
-
-  useEffect(() => {
-    if (!data?.timings) return;
-
     const tick = () => {
-      const now = new Date();
-      
-      const currentMs = now.getTime();
-      const pY = now.getFullYear();
-      const pM = now.getMonth() + 1;
-      const pD = now.getDate();
-      
-      const getPrayerDate = (timeStr: string, isTomorrow = false, isYesterday = false) => {
-        const d = new Date();
-        if (isTomorrow) d.setDate(d.getDate() + 1);
-        if (isYesterday) d.setDate(d.getDate() - 1);
-        
-        const cleanTimeStr = timeStr.split(' ')[0];
-        let [h, m] = cleanTimeStr.split(':').map(Number);
-        
-        // Handle unexpected AM/PM formats gracefully
-        const isPM = timeStr.toLowerCase().includes('pm');
-        const isAM = timeStr.toLowerCase().includes('am');
-        if (isPM && h < 12) h += 12;
-        if (isAM && h === 12) h = 0;
-
-        d.setHours(h, m, 0, 0);
-        return d;
-      };
-
-      const milestones: { key: string; date: Date }[] = [];
-
-      // Add milestones of Yesterday, Today, and Tomorrow (only obligatory prayers)
-      PRAYER_KEYS.forEach(k => {
-        if (data.timings[k]) {
-          milestones.push({ key: k, date: getPrayerDate(data.timings[k], false, true) });
-          milestones.push({ key: k, date: getPrayerDate(data.timings[k], false, false) });
-          milestones.push({ key: k, date: getPrayerDate(data.timings[k], true, false) });
-        }
+      const timeline = data?.timings ? prayerTimeline(data.timings, new Date()) : null;
+      if (!timeline) { setTimeRemaining(null); return; }
+      const remaining = timeline.remainingMs;
+      setTimeRemaining({
+        hours: Math.floor(remaining / 3600000),
+        minutes: Math.floor(remaining % 3600000 / 60000),
+        seconds: Math.floor(remaining % 60000 / 1000),
+        totalSeconds: Math.floor(remaining / 1000),
+        maxSeconds: Math.floor(timeline.durationMs / 1000),
+        nextPrayerKey: timeline.nextPrayerKey,
+        currentPrayerKey: timeline.currentPrayerKey,
+        progress: timeline.progress,
       });
-
-      // Sort by date
-      milestones.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-      // Next uncompleted prayer
-      let nextIdx = milestones.findIndex(item => {
-        if (item.date.getTime() <= currentMs) return false;
-        
-        // Check if this milestone is completed
-        const itemDateStr = `${item.date.getFullYear()}-${(item.date.getMonth() + 1).toString().padStart(2, '0')}-${item.date.getDate().toString().padStart(2, '0')}`;
-        const todayLocal = new Date(pY, pM - 1, pD);
-        const todayLocalStr = `${todayLocal.getFullYear()}-${(todayLocal.getMonth() + 1).toString().padStart(2, '0')}-${todayLocal.getDate().toString().padStart(2, '0')}`;
-        
-        if (itemDateStr === todayLocalStr) {
-          const arName = PRAYER_NAMES[item.key as keyof typeof PRAYER_NAMES]?.ar;
-          return !completedPrayersTodayRef.current.includes(arName);
-        }
-        
-        return true; // Future days are never completed
-      });
-
-      if (nextIdx === -1) nextIdx = milestones.length - 1;
-
-      const nextItem = milestones[nextIdx];
-      const prevItem = nextIdx > 0 ? milestones[nextIdx - 1] : null;
-
-      if (nextItem && prevItem) {
-        const total = nextItem.date.getTime() - prevItem.date.getTime();
-        const elapsed = currentMs - prevItem.date.getTime();
-        const progressPercent = Math.min(100, Math.max(0, (elapsed / total) * 100));
-        const remainingMs = nextItem.date.getTime() - currentMs;
-
-        const h = Math.floor(remainingMs / (1000 * 60 * 60));
-        const m = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
-        const s = Math.floor((remainingMs % (1000 * 60)) / 1000);
-
-        setTimeRemaining({
-          hours: h,
-          minutes: m,
-          seconds: s,
-          totalSeconds: Math.floor(remainingMs / 1000),
-          maxSeconds: Math.floor(total / 1000),
-          nextPrayerKey: nextItem.key,
-          currentPrayerKey: prevItem.key,
-          progress: progressPercent
-        });
-      }
     };
-
-    tick();
-    const interval = setInterval(tick, 1000);
-
+    tick(); const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
   }, [data]);
 
@@ -983,7 +906,7 @@ export const PrayerTimes: React.FC = () => {
   };
 
   // Highlight themes
-  const currentTheme = timeRemaining ? PRAYER_THEMES[timeRemaining.currentPrayerKey] || PRAYER_THEMES['Fajr'] : PRAYER_THEMES['Fajr'];
+  const currentTheme = PRAYER_THEMES[timeRemaining?.nextPrayerKey || 'Fajr'] || PRAYER_THEMES['Fajr'];
 
   const [newInsightType, setNewInsightType] = useState<'verse' | 'hadith'>('verse');
   const [newInsightText, setNewInsightText] = useState('');
@@ -1204,25 +1127,26 @@ export const PrayerTimes: React.FC = () => {
                   return (
                     <motion.button
                       key={key}
+                      data-prayer-key={key}
+                      data-prayer-state={isCurrent ? 'now' : isNext ? 'upcoming' : isDone ? 'done' : 'past'}
+                      aria-pressed={isDone}
                       onClick={() => handleMarkAsDone(ar)}
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.97 }}
                       className={cn(
                         "flex flex-col items-center justify-center p-1.5 xs:p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border shadow-sm transition-all duration-300 relative overflow-hidden outline-none cursor-pointer text-center",
-                        isDone
-                          ? "bg-emerald-50 dark:bg-emerald-950/15 text-emerald-800 dark:text-emerald-300 border-emerald-100 dark:border-emerald-900/30"
-                          : isCurrent
+                        isCurrent
                             ? "bg-gradient-to-br from-emerald-500 via-teal-600 to-emerald-800 text-white border-emerald-400 ring-2 ring-emerald-500/15 shadow-md shadow-emerald-500/25"
                             : isNext
                               ? "bg-gradient-to-br from-amber-500/10 via-amber-600/5 to-transparent border-amber-400 ring-2 ring-amber-500/15 shadow-md dark:from-amber-950/30 dark:to-slate-900 text-slate-800 dark:text-slate-100"
-                              : "bg-slate-50 dark:bg-slate-950/40 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-900"
+                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-900"
                       )}
                     >
                       {/* Active glowing indicator light inside the capsule */}
-                      {!isDone && isCurrent && (
+                      {isCurrent && (
                         <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-yellow-300 to-transparent" />
                       )}
-                      {!isDone && isNext && (
+                      {isNext && (
                         <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-amber-400 to-transparent animate-pulse" />
                       )}
 
@@ -1247,11 +1171,12 @@ export const PrayerTimes: React.FC = () => {
                       </div>
 
                       {/* State Badges inside the capsule pill */}
-                      {isDone ? (
+                      {isDone && (
                         <span className="text-[7px] sm:text-[8px] font-black bg-emerald-50 text-emerald-700 p-0.5 rounded-full flex items-center justify-center mt-1">
                           <CheckCircle2 size={10} className="stroke-[3px]" />
                         </span>
-                      ) : isCurrent ? (
+                      )}
+                      {isCurrent ? (
                         <span className="text-[7px] sm:text-[7.5px] font-black bg-yellow-300 text-emerald-950 px-1 py-0.5 rounded-full uppercase tracking-tighter shadow-sm animate-pulse mt-1">
                           {t('pt_now', 'الآن')}
                         </span>
