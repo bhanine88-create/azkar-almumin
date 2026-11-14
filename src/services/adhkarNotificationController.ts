@@ -106,19 +106,19 @@ export class AdhkarNotificationController {
     const updated: AppSettings = { ...settings };
 
     // Master notifications enabled check
-    if (updated.notificationsEnabled === undefined || (!isEnforcedBefore && updated.notificationsEnabled === false)) {
+    if (updated.notificationsEnabled === undefined) {
       updated.notificationsEnabled = true;
       wasChanged = true;
     }
 
     // Morning notifications enabled check
-    if (updated.morningNotificationsEnabled === undefined || (!isEnforcedBefore && updated.morningNotificationsEnabled === false)) {
+    if (updated.morningNotificationsEnabled === undefined) {
       updated.morningNotificationsEnabled = true;
       wasChanged = true;
     }
 
     // Evening notifications enabled check
-    if (updated.eveningNotificationsEnabled === undefined || (!isEnforcedBefore && updated.eveningNotificationsEnabled === false)) {
+    if (updated.eveningNotificationsEnabled === undefined) {
       updated.eveningNotificationsEnabled = true;
       wasChanged = true;
     }

@@ -192,7 +192,7 @@ const ADHKAR_THEMES: Record<string, any> = {
   },
   offWhite: {
     name: 'أبيض ناصع فاخر ⚪',
-    pageBg: 'bg-[#f8fafc]',
+    pageBg: 'bg-white',
     pageDeco: 'from-slate-200/40 to-transparent',
     cardBg: 'from-[#ffffff] to-[#ffffff]',
     cardBorder: 'border-slate-200 dark:border-slate-700',
@@ -203,7 +203,7 @@ const ADHKAR_THEMES: Record<string, any> = {
     textColor: 'text-[#0f172a]',
     subTextColor: 'text-[#475569]',
     titleColor: 'text-[#0f766e]',
-    rawBg: '#f8fafc',
+    rawBg: '#ffffff',
     rawCard: '#ffffff',
     rawCardGradient: 'linear-gradient(135deg, #ffffff 0%, #ffffff 100%)'
   },
@@ -1846,10 +1846,7 @@ const [toolsMenuPosition, setToolsMenuPosition] = useState({ top: 0, left: 0, wi
   const categoryThemeKey = (
     settings.adhkarCategoryThemes?.[activeCategory] && ADHKAR_THEMES[settings.adhkarCategoryThemes[activeCategory]]
       ? settings.adhkarCategoryThemes[activeCategory]
-      : (activeCategory === 'morning' ? (settings.adhkarCategoryThemes?.morning || (settings.adhkarTheme && ADHKAR_THEMES[settings.adhkarTheme] ? settings.adhkarTheme : 'classicGold')) : 
-         activeCategory === 'evening' ? (settings.adhkarCategoryThemes?.evening || (settings.adhkarTheme && ADHKAR_THEMES[settings.adhkarTheme] ? settings.adhkarTheme : 'emerald')) : 
-         activeCategory === 'sleeping' ? (settings.adhkarCategoryThemes?.sleeping || (settings.adhkarTheme && ADHKAR_THEMES[settings.adhkarTheme] ? settings.adhkarTheme : 'dreamyLavender')) : 
-         (settings.adhkarTheme && ADHKAR_THEMES[settings.adhkarTheme] ? settings.adhkarTheme : 'offWhite'))
+      : (settings.adhkarTheme && ADHKAR_THEMES[settings.adhkarTheme] ? settings.adhkarTheme : 'offWhite')
   );
 
   const RING_RADIUS = 15;

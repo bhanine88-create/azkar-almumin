@@ -10,6 +10,7 @@ import { storageManager } from './services/storageManager';
 import i18n, { updateDocumentDirection, changeAppLanguage } from './i18n';
 import { loadAllDownloadedFontsOnStartup } from './services/fontService';
 import { adhkarNotificationController } from './services/adhkarNotificationController';
+import { migrateAdhkarPresentation } from './services/adhkarPresentationDefaults';
 
 interface AppContextType {
   progress: UserProgress;
@@ -140,16 +141,16 @@ export const OFFICIAL_DEFAULT_SETTINGS: AppSettings = {
   adhkarFontSize: '18px',
   adhkarFontFamily: 'Tajawal',
   hadithFontFamily: 'Amiri',
-  adhkarTheme: 'emerald',
+  adhkarTheme: 'offWhite',
   adhkarWallpaperPattern: 'islamic',
   adhkarParticlesEnabled: true,
   adhkarViewMode: 'list',
-  adhkarHideCompleted: true,
+  adhkarHideCompleted: false,
   hadithViewMode: 'single',
   adhkarAutoAdvance: true,
   adhkarCategoryThemes: {
-    morning: 'classicGold',
-    evening: 'emerald'
+    morning: 'offWhite',
+    evening: 'offWhite'
   },
   visualTheme: 'glass',
   adhkarLayout: 'grid',
@@ -499,12 +500,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           safeLocalStorageSetItem('believer_settings_v30', JSON.stringify(merged));
         }
 
+        if (!safeLocalStorageGetItem('believer_stage2_presentation_v1')) {
+          Object.assign(merged, migrateAdhkarPresentation(merged));
+          safeLocalStorageSetItem('believer_stage2_presentation_v1', 'true');
+        }
+
         if (!merged.adhkarViewMode) {
           merged.adhkarViewMode = 'list';
         }
 
         if (merged.adhkarHideCompleted === undefined) {
-          merged.adhkarHideCompleted = true;
+          merged.adhkarHideCompleted = false;
         }
 
         if (!merged.primaryColor || typeof merged.primaryColor !== 'string') {
@@ -520,6 +526,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // A fresh install already has the v31 defaults. Without this flag the
     // upgrade above would run on the second launch and wipe the first session.
     safeLocalStorageSetItem('believer_settings_v31_official', 'true');
+    safeLocalStorageSetItem('believer_stage2_presentation_v1', 'true');
     // First launch: Arabic, the app's own language (the client's decision);
     // the user can change it at any time in Settings.
     const { updatedSettings: guaranteedDefaults } = adhkarNotificationController.ensureDefaultsActive(defaultSettings);

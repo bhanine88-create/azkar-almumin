@@ -27,6 +27,7 @@ import { adhkarNotificationController } from '../services/adhkarNotificationCont
 import { useGlobalAudio } from '../context/GlobalAudioContext';
 import { PRAYER_LOCATION_EVENT, resolvePrayerLocationIfNeeded } from '../services/prayerLocation';
 import { onReminderCardRoute } from '../services/reminderCardNative';
+import { crossesScheduledMinute } from '../services/notificationClock';
 import { RandomDhikr, isRandomDhikrNativeAvailable, onNativeRandomDhikr, randomDhikrStyle } from '../services/randomDhikrNative';
 
 /**
@@ -66,7 +67,7 @@ export const PrayerNotificationManager: React.FC = () => {
   const [showPermissionsIntro, setShowPermissionsIntro] = useState(false);
   const lastNotifiedRef = useRef<Record<string, string>>({});
   const lastRandomSlotRef = useRef<string>('');
-  const mountTimeRef = useRef<number>(Date.now());
+  const reminderClockRef = useRef<number>(Date.now());
   const prevMorningTimeRef = useRef<string>(settings.morningAdhkarTime);
   const prevEveningTimeRef = useRef<string>(settings.eveningAdhkarTime);
 
@@ -207,6 +208,7 @@ export const PrayerNotificationManager: React.FC = () => {
 
     // Silent check on every app open / resume / return to foreground
     const handleAppEntryResume = () => {
+      reminderClockRef.current = Date.now();
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         performSilentPermissionCheck();
       }
@@ -431,11 +433,13 @@ export const PrayerNotificationManager: React.FC = () => {
 
   useEffect(() => {
     const checkAllReminders = () => {
+      const localNow = new Date();
+      const previousCheckMs = reminderClockRef.current;
+      reminderClockRef.current = localNow.getTime();
       // The master switch silences everything, as it does for the native schedule.
-      if (!settings.notificationsEnabled) return;
+      if (!settings.notificationsEnabled || document.visibilityState !== 'visible') return;
 
       // Always use the real local device time so alarms match user's phone clock precisely
-      const localNow = new Date();
       const currentH = localNow.getHours();
       const currentM = localNow.getMinutes();
       const pY = localNow.getFullYear();
@@ -458,8 +462,9 @@ export const PrayerNotificationManager: React.FC = () => {
 
       const shouldTriggerNow = (key: string, targetTime: string): boolean => {
         if (!targetTime) return false;
-        // 1. Startup grace period: prevent instant burst on app launch or mount
-        if (Date.now() - mountTimeRef.current < 2500) return false;
+        // Opening the app or finishing a data load during this minute is not
+        // a new alarm. Only a live check crossing the exact target may fire.
+        if (!crossesScheduledMinute(previousCheckMs, localNow, targetTime)) return false;
 
         // 2. Strict exact minute match
         const normTarget = normalizeTime(targetTime);
@@ -578,7 +583,7 @@ export const PrayerNotificationManager: React.FC = () => {
         const slotKey = String(Math.floor(localNow.getTime() / 60000));
 
         if (nowTimeMinutes % intervalMinutes === 0 && lastRandomSlotRef.current !== slotKey &&
-            Date.now() - mountTimeRef.current >= 2500) {
+            crossesScheduledMinute(previousCheckMs, localNow, currentTimeStr)) {
           // Check Quiet Hours
           if (settings.randomAdhkarQuietHoursEnabled) {
             const inQuiet = isInQuietHours(currentH, currentM, settings.randomAdhkarQuietStart || '23:00', settings.randomAdhkarQuietEnd || '06:30');

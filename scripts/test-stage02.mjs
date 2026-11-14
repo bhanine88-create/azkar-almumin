@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+const dir=path.resolve('.ai_temp_scripts/stage02-tests');mkdirSync(dir,{recursive:true});
+async function module(file){const out=path.join(dir,path.basename(file,'.ts')+'.mjs');await build({entryPoints:[file],outfile:out,bundle:true,platform:'node',format:'esm'});return import(pathToFileURL(out))}
+const {crossesScheduledMinute:due}=await module('src/services/notificationClock.ts');
+const {migrateAdhkarPresentation:migrate}=await module('src/services/adhkarPresentationDefaults.ts');
+const at=(h,m,s=0)=>new Date(2026,10,14,h,m,s);
+assert(due(+at(5,59,59),at(6,0,1),'06:00'));
+assert(!due(+at(6,0,40),at(6,0,42),'06:00'),'Opening in the target minute must stay silent');
+assert(!due(+at(6,0,2),at(6,0,4),'06:00'),'Loading data after the slot must not replay it');
+assert(!due(+at(5,59,59),at(6,0,40),'06:00'),'Suspended timers must not catch up');
+assert(!due(+at(6,1,0),at(6,0,1),'06:00'),'Clock rollback must not replay a slot');
+assert(!due(+at(6,0,0),at(6,0,2),'06:00'),'A consumed minute does not fire twice');
+assert(due(+at(17,59,59),at(18,0,0),'18:00'));
+for(const invalid of ['24:00','00:60','abc',''])assert(!due(+at(5,59,59),at(6,0,1),invalid));
+const legacy={adhkarTheme:'emerald',adhkarCategoryThemes:{morning:'classicGold',evening:'emerald',sleeping:'royalGold'},adhkarHideCompleted:true,prayerCalcMethod:'4',notificationsEnabled:false};
+const migrated=migrate(legacy);assert.equal(migrated.adhkarTheme,'offWhite');assert.equal(migrated.adhkarHideCompleted,false);
+assert.deepEqual(migrated.adhkarCategoryThemes,{morning:'offWhite',evening:'offWhite',sleeping:'royalGold'});
+assert.equal(migrated.notificationsEnabled,false);assert.equal(migrated.prayerCalcMethod,'4');assert.equal(legacy.adhkarHideCompleted,true);
+const custom=migrate({...legacy,adhkarTheme:'royalGold',adhkarCategoryThemes:{morning:'softMint',evening:'luxuryBrown'}});
+assert.equal(custom.adhkarTheme,'royalGold');assert.deepEqual(custom.adhkarCategoryThemes,{morning:'softMint',evening:'luxuryBrown'});
+console.log('PASS stage02: on-time crossings, silent startup/loading/resume, legacy visual defaults and custom preference preservation');
