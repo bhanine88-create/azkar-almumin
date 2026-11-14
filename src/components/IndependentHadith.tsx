@@ -36,6 +36,7 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import { hadithCollections } from '../data/hadithCollection';
 import { cn, copyTextToClipboard, shareContent, triggerHaptic } from '../lib/utils';
+import { GOOGLE_PLAY_URL } from '../lib/appLinks';
 import { useChallengeTracker } from '../hooks/useChallengeTracker';
 import { useSmartNavigation } from "../lib/navigation";
 import { toPng } from 'html-to-image';
@@ -1471,7 +1472,7 @@ export const IndependentHadith: React.FC = () => {
                             type="button"
                             onClick={async (e) => {
                               e.stopPropagation();
-                              const textToShare = `✨ *${hadith.title}* ✨\n\n"${hadith.text}"\n\n📖 ${t('ih_source', 'المصدر')}: ${hadith.subtitle || t('ih_default_source', 'السنة المطهرة')}\n—\n${t('ih_shared_from', 'تمت المشاركة من تطبيق أذكار المؤمن')}\n${t('ih_visit_app', 'زيارة التطبيق')}: ${window.location.origin}`;
+                              const textToShare = `✨ *${hadith.title}* ✨\n\n"${hadith.text}"\n\n📖 ${t('ih_source', 'المصدر')}: ${hadith.subtitle || t('ih_default_source', 'السنة المطهرة')}\n—\n${t('ih_shared_from', 'تمت المشاركة من تطبيق أذكار المؤمن')}\n${t('ih_visit_app', 'زيارة التطبيق')}: ${GOOGLE_PLAY_URL}`;
                               await shareContent(hadith.title, textToShare, window.location.href);
                               setHadithCopiedId(hadith.id || index + 1);
                               setTimeout(() => setHadithCopiedId(null), 2000);

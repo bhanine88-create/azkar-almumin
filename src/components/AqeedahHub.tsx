@@ -53,6 +53,7 @@ import {
 import { UsoolSittahSection } from './UsoolSittahSection';
 import { ExternalAudioLinkModal } from './ExternalAudioLinkModal';
 import { cn, shareContent } from '../lib/utils';
+import { prepareAppShare } from '../lib/appLinks';
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import {
@@ -495,7 +496,7 @@ export const AqeedahHub: React.FC = () => {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: card.title,
-          text: `${card.title} - ${card.authorOrSource}\n\n${card.text}`,
+          text: prepareAppShare('', `${card.title} - ${card.authorOrSource}\n\n${card.text}`).clipboardText,
           files: [file]
         });
         showToast('تمت مشاركة البطاقة بنجاح');

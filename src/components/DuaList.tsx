@@ -4,6 +4,7 @@ import { QURANIC_DUAS, PROPHETIC_DUAS, NAMES_OF_ALLAH_DUAS, RIGHTEOUS_DUAS, SALA
 import { BackButton } from './ui/BackButton';
 import { AppIcon } from './ui/AppIcon';
 import { cn, copyTextToClipboard, shareContent, triggerHaptic } from '../lib/utils';
+import { GOOGLE_PLAY_URL } from '../lib/appLinks';
 import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 
@@ -160,7 +161,7 @@ export const DuaList: React.FC = () => {
   };
 
   const handleShare = async (dua: Dua) => {
-    const appUrl = window.location.origin;
+    const appUrl = GOOGLE_PLAY_URL;
     const textToShare = `✨ *${dua.title}* ✨\n\n${dua.text}\n\n📖 المصدر: ${dua.reference}\n${dua.explanation ? `📝 فائدة: ${dua.explanation}\n` : ''}\n—\nتمت المشاركة من تطبيق *أذكار المؤمن azkar almumin*\nزيارة التطبيق: ${appUrl}`;
     await shareContent(dua.title, textToShare);
   };

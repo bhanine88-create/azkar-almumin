@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { SCHOLAR_SAYINGS, ScholarSaying } from '../data/scholarSayings';
 import { cn, shareContent } from '../lib/utils';
+import { GOOGLE_PLAY_URL } from '../lib/appLinks';
 import { useAppContext } from '../AppContext';
 import { useSmartNavigation } from "../lib/navigation";
 import { useTranslation } from '../i18n';
@@ -298,7 +299,7 @@ export const ScholarSayings: React.FC = () => {
 
   // Action: Share Quote
   const handleShare = (saying: ScholarSaying) => {
-    const shareText = `"${saying.text}"\n\n✍️ *${saying.scholarName}*\n\n${t('u2_ss_shared_via', '— تمت المشاركة عبر تطبيق أذكار المؤمن')}\n${window.location.origin}`;
+    const shareText = `"${saying.text}"\n\n✍️ *${saying.scholarName}*\n\n${t('u2_ss_shared_via', '— تمت المشاركة عبر تطبيق أذكار المؤمن')}\n${GOOGLE_PLAY_URL}`;
     
     shareContent(t('sayings_title'), shareText);
   };

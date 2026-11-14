@@ -417,12 +417,6 @@ export const Settings: React.FC = () => {
     // Record sharing event for challenge
     updateSpecificChallenge('special_share_app', 1);
 
-    // AI Studio: Replace dev link with preview link for sharing if needed
-    let currentOrigin = window.location.origin || '';
-    if (!currentOrigin || currentOrigin === 'null') {
-      currentOrigin = window.location.href.split('?')[0].split('#')[0];
-    }
-    
     const shareUrl = GOOGLE_PLAY_URL;
 
     await shareContent(

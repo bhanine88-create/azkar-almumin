@@ -4,6 +4,7 @@ import download from 'downloadjs';
 import { Share2, Download, Quote, ChevronRight, ChevronLeft, Image as ImageIcon, Type } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { prepareAppShare } from '../lib/appLinks';
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { localizeSurahRef } from './DailyAyahDhikrWidget';
@@ -504,7 +505,7 @@ export const DailyQuotesWidget: React.FC<DailyQuotesWidgetProps> = ({
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
               title: t('u2_dq_share_title', 'بصائر المؤمن - اقتباس اليوم'),
-              text: currentQuote.text,
+              text: prepareAppShare('', currentQuote.text).clipboardText,
               files: [file],
             });
             return;
