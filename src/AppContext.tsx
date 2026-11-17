@@ -11,8 +11,10 @@ import i18n, { updateDocumentDirection, changeAppLanguage } from './i18n';
 import { loadAllDownloadedFontsOnStartup } from './services/fontService';
 import { adhkarNotificationController } from './services/adhkarNotificationController';
 import { migrateAdhkarPresentation } from './services/adhkarPresentationDefaults';
+import { usePersonalAwrad } from './services/usePersonalAwrad';
+import { personalDayKey } from './services/personalAwradState';
 
-interface AppContextType {
+interface AppContextType extends ReturnType<typeof usePersonalAwrad> {
   progress: UserProgress;
   settings: AppSettings;
   adhkarData: AdhkarData[];
@@ -359,6 +361,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   
+  const onPersonalRecite = React.useCallback((amount: number, bonus: number) => {
+    setProgress(previous => {
+      const day = personalDayKey();
+      const daily = previous.dailyStats?.[day] || { adhkar: [], quran: 0, tasbih: 0 };
+      const points = previous.points + amount + bonus;
+      return { ...previous, points, level: Math.floor(points / 100) + 1,
+        totalAdhkarRecited: (previous.totalAdhkarRecited || 0) + amount,
+        dailyStats: { ...previous.dailyStats, [day]: { ...daily, tasbih: daily.tasbih + amount } },
+      };
+    });
+  }, []);
+  const personalAwradApi = usePersonalAwrad(progress.personalAwrad, onPersonalRecite);
+
   const defaultWidgets = React.useMemo(() => {
     // We can't import icons here easily without circular deps or large imports, 
     // so we store just id, name, isVisible. Icons are mapped in Home.tsx.
@@ -367,6 +382,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       { id: 'audio_library', name: 'المكتبة الصوتية', isVisible: true },
       { id: 'adhkar', name: 'أذكار الصباح والمساء', isVisible: true },
       { id: 'prayer_times', name: 'مواقيت الصلاة', isVisible: true },
+      { id: 'personal_awrad', name: 'أذكاري الخاصة', isVisible: true },
       { id: 'names_qibla', name: 'أسماء الله والقبلة', isVisible: true },
       { id: 'daily_widget', name: 'الآية والذكر اليومي', isVisible: true },
       { id: 'heart_feelings', name: 'كيف حال قلبك اليوم؟ (طِبّ القلوب)', isVisible: true },
@@ -389,7 +405,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return defaultWidget ? { ...defaultWidget, isVisible: savedWidget.isVisible } : null;
         }).filter(Boolean);
         defaultWidgets.forEach(dw => {
-          if (!merged.find((w: any) => w.id === dw.id)) merged.push(dw);
+          if (!merged.find((w: any) => w.id === dw.id)) {
+            if (dw.id === 'personal_awrad') merged.splice(Math.max(0, merged.findIndex((w: any) => w.id === 'prayer_times') + 1), 0, dw);
+            else merged.push(dw);
+          }
         });
         const isUpgradedToV26Widgets = safeLocalStorageGetItem('believer_widgets_v26_upgraded');
         if (!isUpgradedToV26Widgets) {
@@ -1722,7 +1741,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [defaultWidgets]);
 
   const contextValue = React.useMemo(() => ({ 
-    homeWidgets, updateHomeWidgets, progress, settings, adhkarData,
+    ...personalAwradApi,
+    homeWidgets, updateHomeWidgets, progress: { ...progress, personalAwrad: personalAwradApi.personalAwrad }, settings, adhkarData,
     addPoints, completeChallenge, markCategoryCompleted, updateSettings, incrementTasbih,
     addDhikr, updateDhikr, deleteDhikr, reorderDhikr, resetAdhkar, resetCategory, resetSettings,
     cleanAdhkarData, isCategoryCompleted,
@@ -1734,7 +1754,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     downloadProgress, startDownloadEdition, updateProgress: setProgress,
     setNotified
   }), [
-    homeWidgets, updateHomeWidgets, progress, settings, adhkarData,
+    personalAwradApi, homeWidgets, updateHomeWidgets, progress, settings, adhkarData,
     addPoints, completeChallenge, markCategoryCompleted, updateSettings, incrementTasbih,
     addDhikr, updateDhikr, deleteDhikr, reorderDhikr, resetAdhkar, resetCategory, resetSettings,
     cleanAdhkarData, isCategoryCompleted,

@@ -37,6 +37,7 @@ const TafsirAudioHub = lazyRetry(() => import('./components/TafsirAudioHub'), 'T
 const RuqyahAudioHub = lazyRetry(() => import('./components/RuqyahAudioHub'), 'RuqyahAudioHub');
 const AuthScreen = lazyRetry(() => import('./components/AuthScreen'), 'AuthScreen');
 
+const PersonalAwrad = lazyRetry(() => import('./components/PersonalAwrad'), 'PersonalAwrad');
 const Adhkar = lazyRetry(() => import('./components/Adhkar'), 'Adhkar');
 const DuasHub = lazyRetry(() => import('./components/DuasHub'), 'DuasHub');
 const DuaList = lazyRetry(() => import('./components/DuaList'), 'DuaList');
@@ -343,6 +344,8 @@ export default function App() {
                           <Route path="/" element={<Layout />}>
                         <Route index element={<Home />} />
                           <Route path="adhkar" element={<SafeUnmount componentName="AdhkarHub"><AdhkarHub /></SafeUnmount>} />
+                          <Route path="personal-awrad" element={<PersonalAwrad />} />
+                          <Route path="my-awrad" element={<Navigate to="/personal-awrad" replace />} />
                           <Route path="adhkar-stats" element={<AdhkarStats />} />
                           <Route path="duas" element={<DuasHub />} />
                           <Route path="duas/:type" element={<DuaList />} />

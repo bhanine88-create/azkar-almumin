@@ -84,7 +84,43 @@ export interface UnifiedFavoriteItem {
   addedAt: string; // ISO date string
 }
 
+export type PersonalWirdCategory =
+  | 'dhikr'
+  | 'prophetic_dua'
+  | 'quranic_dua'
+  | 'salawat'
+  | 'istighfar'
+  | 'other';
+
+export type PersonalWirdTimeSlot =
+  | 'anytime'
+  | 'morning'
+  | 'evening'
+  | 'after_prayer'
+  | 'sleeping'
+  | 'daily'
+  | 'emergency'
+  | 'before_sleep';
+
+export interface PersonalWirdItem {
+  id: string;
+  title: string;
+  text: string;
+  category: PersonalWirdCategory;
+  timeSlot: PersonalWirdTimeSlot;
+  customCategoryId?: string;
+  targetCount: number;
+  currentCount: number;
+  sourceOrNote?: string;
+  isPinned?: boolean;
+  totalRecitations: number;
+  lastRecitedDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserProgress {
+  personalAwrad?: PersonalWirdItem[];
   points: number;
   level: number;
   dailyChallengeCompleted: boolean;

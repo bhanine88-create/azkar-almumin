@@ -8,6 +8,7 @@ import { useAppContext } from '../AppContext';
 import { cn, getLevelRank, triggerSafeNotification, triggerHaptic } from '../lib/utils';
 import { useTranslation } from '../i18n';
 import { AppIcon } from './ui/AppIcon';
+import { BookmarkCheck } from 'lucide-react';
 import { PageSkeletonFallback } from './ui/PageSkeletonFallback';
 import { AppInfoModal } from './AppInfoModal';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
@@ -1645,6 +1646,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                             { to: "/tasbih", name: t('tasbihNav'), icon: <Fingerprint size={18} />, color: "text-cyan-400 bg-cyan-950/40" },
                             { to: "/duas", name: t('prophetic_duas'), icon: <Heart size={18} />, color: "text-rose-400 bg-rose-950/40" },
                             { to: "/prayer-times", name: t('prayer_times_title'), icon: <Clock size={18} />, color: "text-pink-400 bg-pink-950/40" },
+                            { to: '/personal-awrad', name: t('pa_title', 'أذكاري الخاصة'), icon: <BookmarkCheck size={18} />, color: 'text-rose-300 bg-rose-950/40' },
                             { to: "/compass", name: t('qibla_direction'), icon: <Compass size={18} />, color: "text-blue-400 bg-blue-950/40" },
                             { to: "/khatma", name: t('khatma'), icon: <Book size={18} />, color: "text-teal-400 bg-teal-950/40" },
                             { to: "/sadaqah-jariyah", name: t('sadaqah_title', 'مشروع الصدقة الجارية'), icon: <HandHeart size={18} />, color: "text-emerald-400 bg-emerald-950/40" },
