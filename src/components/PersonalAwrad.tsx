@@ -1374,7 +1374,6 @@ export const PersonalAwrad: React.FC = () => {
   const [viewMode, setViewMode] = useState<"list" | "focus">("list");
   const [focusIndex, setFocusIndex] = useState(0);
   const [hideCompleted, setHideCompleted] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
   const [clockMinute, setClockMinute] = useState(() =>
     Math.floor(Date.now() / 60000)
   );
@@ -1892,15 +1891,6 @@ export const PersonalAwrad: React.FC = () => {
   // Filtered and sorted list
   const filteredAwrad = useMemo(() => {
     const list = personalAwrad.filter((item) => {
-      if (
-        searchTerm.trim() &&
-        ![item.title, item.text, item.sourceOrNote || ""]
-          .join(" ")
-          .normalize("NFKC")
-          .toLocaleLowerCase()
-          .includes(searchTerm.trim().normalize("NFKC").toLocaleLowerCase())
-      )
-        return false;
       if (selectedCategory !== "all" && item.category !== selectedCategory)
         return false;
       if (selectedTimeSlot === "pinned" && !item.isPinned) return false;
@@ -1942,7 +1932,6 @@ export const PersonalAwrad: React.FC = () => {
     customCategories,
     hideCompleted,
     sortMode,
-    searchTerm,
   ]);
   // Grouped Daily Awrad by User's Customizable Categories
   const groupedAwradSections = useMemo(() => {
@@ -2602,47 +2591,45 @@ export const PersonalAwrad: React.FC = () => {
       dir={isRtl ? "rtl" : "ltr"}
     >
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800/80 px-4 sm:px-6 py-3">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0 basis-full sm:basis-0 sm:flex-1">
-            <BackButton />
+      <header
+        data-testid="personal-awrad-header"
+        className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800/80 px-3 sm:px-6 py-2"
+      >
+        <div className="relative max-w-5xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <BackButton className="w-9 h-9 ring-2" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="text-base sm:text-xl font-black text-slate-900 dark:text-white leading-tight break-words">
-                  {pa("أذكاري الخاصة")}
-                </h1>
-                <span
-                  className={cn(
-                    "text-[10px] font-black px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0",
-                    currentTheme.badgeBg
-                  )}
-                >
-                  <Palette size={11} />
-                  <span>{pa(currentTheme.name)}</span>
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 leading-relaxed">
+              <h1
+                title={pa("أذكاري الخاصة")}
+                className="text-[13px] sm:text-xl font-black text-slate-900 dark:text-white leading-4 sm:leading-tight break-words line-clamp-2 sm:line-clamp-none"
+              >
+                {pa("أذكاري الخاصة")}
+              </h1>
+              <p className="text-[10px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 leading-4 truncate">
                 {pa("مساحتك الذكية للأوراد اليومية والأدعية المختارة")}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0 relative">
+          <div className="flex items-center justify-end gap-1.5 shrink-0 sm:relative">
             {/* Quick Tools & Settings Dropdown Menu */}
             <div className="static sm:relative">
               <button
                 type="button"
                 onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
-                className="min-h-[42px] px-3 rounded-xl flex items-center gap-1.5 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs"
+                className="min-h-[40px] px-1.5 sm:px-2 rounded-xl flex items-center gap-1 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs"
                 title={pa("القائمة والإعدادات والأدوات")}
+                aria-label={pa("خيارات وأدوات")}
               >
                 <SlidersHorizontal
                   size={16}
                   className={currentTheme.accentText}
                 />
-                <span>{pa("خيارات وأدوات")}</span>
+                <span className="sr-only sm:not-sr-only">
+                  {pa("خيارات وأدوات")}
+                </span>
                 <ChevronDown
-                  size={14}
+                  size={12}
                   className={cn(
                     "transition-transform duration-200",
                     isHeaderMenuOpen ? "rotate-180" : ""
@@ -2657,7 +2644,10 @@ export const PersonalAwrad: React.FC = () => {
                     className="fixed inset-0 z-40"
                     onClick={() => setIsHeaderMenuOpen(false)}
                   />
-                  <div data-testid="personal-awrad-tools" className="absolute inset-x-0 sm:inset-x-auto sm:left-0 mt-2 w-full sm:w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-50 p-2 space-y-1 text-start">
+                  <div
+                    data-testid="personal-awrad-tools"
+                    className="absolute inset-x-0 sm:inset-x-auto sm:left-0 top-full mt-2 w-full sm:w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-50 p-2 space-y-1 text-start"
+                  >
                     <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
                       <div className="text-xs font-black text-slate-900 dark:text-white">
                         {pa("خيارات أذكاري الخاصة")}
@@ -2755,26 +2745,18 @@ export const PersonalAwrad: React.FC = () => {
               type="button"
               onClick={() => openAddModal()}
               className={cn(
-                "min-h-[42px] px-4 rounded-xl active:scale-95 text-white font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all cursor-pointer",
+                "min-h-[40px] max-w-20 sm:max-w-none px-2 sm:px-4 rounded-xl active:scale-95 text-white font-black text-[11px] sm:text-sm flex items-center gap-1 shadow-sm transition-all cursor-pointer",
                 currentTheme.primaryButton
               )}
+              aria-label={pa("إضافة")}
+              title={pa("إضافة")}
             >
-              <Plus size={18} strokeWidth={2.5} />
-              <span>{pa("إضافة")}</span>
+              <Plus size={14} strokeWidth={2.5} className="shrink-0" />
+              <span className="truncate">{pa("إضافة")}</span>
             </button>
           </div>
         </div>
       </header>
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4">
-        <input
-          type="search"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder={pa("ابحث في أذكارك وأدعيتك")}
-          aria-label={pa("البحث في أذكاري الخاصة")}
-          className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-sm"
-        />
-      </div>
 
       {/* Main Container */}
       <div className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-3 sm:py-4 pb-16 space-y-3 sm:space-y-4">

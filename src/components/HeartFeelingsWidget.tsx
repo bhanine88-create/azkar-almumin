@@ -204,7 +204,7 @@ const HeartFeelingsWidgetContent: React.FC = () => {
         <div 
           id="heart-feelings-widget-card"
           dir={isRtl ? 'rtl' : 'ltr'}
-          className="relative w-full rounded-[28px] sm:rounded-3xl p-5 sm:p-7 overflow-hidden shadow-xl shadow-orange-500/20 text-white bg-gradient-to-b from-[#ff8800] via-[#ff5a00] to-[#f43f5e] border border-white/20 transition-all duration-300"
+          className="relative w-full rounded-3xl p-4 overflow-hidden shadow-xl shadow-orange-500/20 text-white bg-gradient-to-b from-[#ff8800] via-[#ff5a00] to-[#f43f5e] border border-white/20 transition-all duration-300"
         >
           {/* Subtle Arabesque & Ambient Glows */}
           <div 
@@ -214,48 +214,52 @@ const HeartFeelingsWidgetContent: React.FC = () => {
           <div className="absolute -top-16 -right-16 w-44 h-44 bg-white/15 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-16 -left-16 w-44 h-44 bg-rose-600/30 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Top Corner Quick Expand/Collapse Toggle Button */}
-          <button
-            type="button"
-            onClick={handleToggleExpand}
-            className="absolute top-4 start-4 sm:top-5 sm:start-5 z-20 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer shadow-sm"
-            title={isCardExpanded ? t('feeling_click_to_collapse', 'إخفاء التفاصيل') : t('feeling_click_to_expand', 'توسيع البطاقة')}
-          >
-            <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${isCardExpanded ? 'rotate-180' : ''}`} />
-          </button>
-
           {/* Card Header & Title */}
-          <div className="relative z-10 flex flex-col items-center text-center space-y-1">
-            <span className="text-white text-sm sm:text-base font-extrabold drop-shadow-sm">
-              {t('heart_feelings_title', 'كيف حال قلبك اليوم؟')}
-            </span>
-            <h3 className="text-white text-2xl sm:text-3xl font-black drop-shadow-md tracking-tight pb-1">
-              {t('heart_feelings_subtitle', 'حدد شعورك')}
-            </h3>
+          <div className="relative z-10 min-h-[180px] flex flex-col items-center justify-between gap-2 text-center">
+            <div className="flex w-full items-center gap-2">
+              <div className="min-w-0 flex-1 text-start">
+                <span className="text-white text-xs font-extrabold leading-4 drop-shadow-sm">
+                  {t('heart_feelings_title', 'كيف حال قلبك اليوم؟')}
+                </span>
+                <h3 className="text-white text-base sm:text-lg leading-6 font-black drop-shadow-md tracking-tight">
+                  {t('heart_feelings_subtitle', 'حدد شعورك')}
+                </h3>
+              </div>
 
-            {/* "+ إضافة دعاء للحالة" Button */}
-            <div className="pt-2 pb-5">
+              {/* "+ إضافة دعاء للحالة" Button */}
+              <div className="shrink-0">
+                <button
+                  type="button"
+                  id="btn-add-dua-for-heart-state"
+                  onClick={handleOpenAddModal}
+                  aria-label={t('heart_feelings_add_btn', 'إضافة دعاء للحالة')}
+                  title={t('heart_feelings_add_btn', 'إضافة دعاء للحالة')}
+                  className="w-8 h-8 sm:w-auto bg-white/20 hover:bg-white/30 border-2 border-white/40 text-white rounded-full sm:px-2 text-xs font-black inline-flex items-center justify-center gap-1 backdrop-blur-md shadow-md transition-all active:scale-95 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
+                  <span className="sr-only sm:not-sr-only">{t('heart_feelings_add_btn', 'إضافة دعاء للحالة')}</span>
+                </button>
+              </div>
               <button
                 type="button"
-                id="btn-add-dua-for-heart-state"
-                onClick={handleOpenAddModal}
-                className="bg-white/20 hover:bg-white/30 border-2 border-white/40 text-white rounded-full px-5 py-2 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1.5 backdrop-blur-md shadow-md transition-all active:scale-95 cursor-pointer"
+                onClick={handleToggleExpand}
+                className="shrink-0 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer shadow-sm"
+                aria-label={isCardExpanded ? t('feeling_click_to_collapse', 'إخفاء التفاصيل') : t('feeling_click_to_expand', 'توسيع البطاقة')}
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>{t('heart_feelings_add_btn', 'إضافة دعاء للحالة')}</span>
+                <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${isCardExpanded ? 'rotate-180' : ''}`} />
               </button>
             </div>
 
             {/* Feeling Badges Rows (Matching Screenshot Order & Style) */}
-            <div className="w-full max-w-md flex flex-col gap-2.5 sm:gap-3">
+            <div className="w-full max-w-md flex flex-col gap-2">
               {/* Row 1: متعب | متفائل | قلق */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full">
+              <div className="grid grid-cols-3 gap-2 w-full">
                 {/* 1. متعب */}
                 <button
                   type="button"
                   id="mood-btn-tired"
                   onClick={() => handleSelectFeeling('tired')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'tired'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -270,7 +274,7 @@ const HeartFeelingsWidgetContent: React.FC = () => {
                   type="button"
                   id="mood-btn-optimistic"
                   onClick={() => handleSelectFeeling('optimistic')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'optimistic'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -285,7 +289,7 @@ const HeartFeelingsWidgetContent: React.FC = () => {
                   type="button"
                   id="mood-btn-anxious"
                   onClick={() => handleSelectFeeling('anxious')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'anxious'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -297,13 +301,13 @@ const HeartFeelingsWidgetContent: React.FC = () => {
               </div>
 
               {/* Row 2: هادئ | حزين | محتار */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full">
+              <div className="grid grid-cols-3 gap-2 w-full">
                 {/* 4. هادئ */}
                 <button
                   type="button"
                   id="mood-btn-calm"
                   onClick={() => handleSelectFeeling('calm')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'calm'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -318,7 +322,7 @@ const HeartFeelingsWidgetContent: React.FC = () => {
                   type="button"
                   id="mood-btn-sad"
                   onClick={() => handleSelectFeeling('sad')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'sad'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -333,7 +337,7 @@ const HeartFeelingsWidgetContent: React.FC = () => {
                   type="button"
                   id="mood-btn-confused"
                   onClick={() => handleSelectFeeling('confused')}
-                  className={`rounded-full py-2 sm:py-2.5 px-2 sm:px-4 text-sm sm:text-base font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
+                  className={`rounded-full py-1.5 px-2 sm:px-3 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 backdrop-blur-sm shadow-md transition-all active:scale-95 cursor-pointer border-2 ${
                     selectedFeelingId === 'confused'
                       ? 'bg-white text-orange-950 border-white shadow-xl ring-2 ring-white/80 scale-105'
                       : 'bg-white/15 hover:bg-white/25 border-white/40 text-white'
@@ -350,13 +354,13 @@ const HeartFeelingsWidgetContent: React.FC = () => {
               type="button"
               id="btn-toggle-expand-heart-card"
               onClick={handleToggleExpand}
-              className="mt-3.5 w-full max-w-md mx-auto py-2.5 px-4 rounded-full bg-white/20 hover:bg-white/30 border-2 border-white/40 backdrop-blur-md flex items-center justify-between transition-all active:scale-[0.99] text-white shadow-md cursor-pointer group"
+              className="min-h-9 w-full max-w-md mx-auto py-1.5 px-3 rounded-full bg-white/20 hover:bg-white/30 border-2 border-white/40 backdrop-blur-md flex items-center justify-between gap-2 transition-all active:scale-[0.99] text-white shadow-md cursor-pointer group"
             >
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-white/25 flex items-center justify-center text-amber-200 group-hover:scale-110 transition-transform">
+                <div className="w-5 h-5 shrink-0 rounded-full bg-white/25 flex items-center justify-center text-amber-200 group-hover:scale-110 transition-transform">
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
                 </div>
-                <span className="text-xs sm:text-sm font-black text-white drop-shadow-sm">
+                <span className="text-[11px] sm:text-xs font-black text-white drop-shadow-sm">
                   {isCardExpanded 
                     ? t('feeling_click_to_collapse', 'إخفاء التفاصيل') 
                     : t('feeling_click_to_expand', 'انقر لعرض النصيحة والذكر المناسب')}
