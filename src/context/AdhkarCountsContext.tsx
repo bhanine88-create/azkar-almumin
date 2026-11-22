@@ -1,3 +1,4 @@
+import { useDeferredJsonStorage } from '../hooks/useDeferredJsonStorage';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { safeLocalStorageSetItem, safeLocalStorageGetItem, STORAGE_KEYS, readFirstStored, safeJsonParse } from '../utils/storage';
 
@@ -15,12 +16,7 @@ export const AdhkarCountsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return safeJsonParse<Record<string, number>>(readFirstStored(STORAGE_KEYS.counts), {});
   });
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      safeLocalStorageSetItem('believer_adhkar_counts_v23', JSON.stringify(counts));
-    }, 1000);
-    return () => clearTimeout(handler);
-  }, [counts]);
+  useDeferredJsonStorage(STORAGE_KEYS.counts[0], counts);
 
   useEffect(() => {
     const handleResetAll = () => setCounts({});

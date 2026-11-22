@@ -1,3 +1,6 @@
+import { StorySettingsModal } from './StorySettingsModal';
+import { STORY_THEMES, STORY_FONTS, LINE_SPACING_MAP } from '../utils/storiesTheme';
+import { getStoriesPreferences, saveStoriesPreferences, getTodayCompletedStoriesCount, getTodayCompletedStoryIds, recordDailyStoryCompletion, recordStoryRead, type StoriesPreferences } from '../utils/storiesStorage';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -21,7 +24,7 @@ import {
   BookOpenText,
   BookmarkCheck,
   ArrowRight,
-  Award
+  Award, SlidersHorizontal
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
@@ -58,7 +61,22 @@ export const IslamicStoryDetail: React.FC = () => {
   const { t } = useTranslation(settings.appLanguage);
 
   // Font size state
-  const [fontSize, setFontSize] = useState<number>(20); // default 20px for high readability
+  const [prefs, setPrefs] = useState<StoriesPreferences>(getStoriesPreferences);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [todayCompleted, setTodayCompleted] = useState(getTodayCompletedStoriesCount);
+  const [reflectionAnswer, setReflectionAnswer] = useState<string | null>(null);
+  const celebrationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(celebrationTimer.current), []);
+  const themeDef = STORY_THEMES[prefs.theme];
+  const fontDef = STORY_FONTS[prefs.fontFamily];
+  const fontSize = prefs.fontSize;
+  const setFontSize = (change: number | ((previous: number) => number)) => {
+    setPrefs(previous => {
+      const next = { ...previous, fontSize: Math.min(28, Math.max(16, typeof change === 'function' ? change(previous.fontSize) : change)) };
+      saveStoriesPreferences(next);
+      return next;
+    });
+  }; // default 20px for high readability
 
   // Scroll Progress
   const [scrollProgress, setScrollProgress] = useState<number>(0);
@@ -87,34 +105,26 @@ export const IslamicStoryDetail: React.FC = () => {
     if (!story) return;
 
     // Load completed state
-    try {
-      const saved = safeLocalStorageGetItem('believer_read_stories');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.includes(story.id)) {
-          setIsCompleted(true);
-        }
-      }
-    } catch (e) {
-      console.warn(e);
-    }
+    setIsCompleted(getTodayCompletedStoryIds().includes(story.id));
+    setReflectionAnswer(null);
+    setCelebrate(false);
 
-    // Scroll progress handler
-    const handleScroll = () => {
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        const currentProgress = (window.scrollY / totalScroll) * 100;
-        setScrollProgress(currentProgress);
-      }
+    // The app scrolls its <main>, rather than window. One passive listener and one frame.
+    const main = document.querySelector('main');
+    let frame = 0;
+    const updateProgress = () => {
+      frame = 0;
+      if (!main) return;
+      const range = main.scrollHeight - main.clientHeight;
+      setScrollProgress(range > 0 ? Math.min(100, Math.max(0, main.scrollTop / range * 100)) : 100);
     };
-
-    window.addEventListener('scroll', handleScroll);
+    const handleScroll = () => { if (!frame) frame = requestAnimationFrame(updateProgress); };
+    updateProgress();
+    main?.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', handleScroll);
-      // Stop speech on page change
-      if (synthRef.current) {
-        synthRef.current.cancel();
-      }
+      main?.removeEventListener('scroll', handleScroll);
+      cancelAnimationFrame(frame);
+      if (synthRef.current) synthRef.current.cancel();
     };
   }, [story]);
 
@@ -155,25 +165,16 @@ export const IslamicStoryDetail: React.FC = () => {
 
   // Toggle Completed status and reward points
   const handleMarkAsCompleted = () => {
-    if (isCompleted) return;
-
-    try {
-      const saved = safeLocalStorageGetItem('believer_read_stories');
-      const readArray = saved ? JSON.parse(saved) : [];
-      if (!readArray.includes(story.id)) {
-        readArray.push(story.id);
-        safeLocalStorageSetItem('believer_read_stories', JSON.stringify(readArray));
-      }
-      setIsCompleted(true);
+    if (getTodayCompletedStoryIds().includes(story.id)) return;
+    const firstRead = recordStoryRead(story.id);
+    recordDailyStoryCompletion(story.id);
+    setTodayCompleted(getTodayCompletedStoriesCount());
+    setIsCompleted(true);
+    if (firstRead) {
+      addPoints(30);
       setCelebrate(true);
-      addPoints(30); // Reward 30 points for reading!
-
-      // Reset celebration banner after 4 seconds
-      setTimeout(() => {
-        setCelebrate(false);
-      }, 4000);
-    } catch (e) {
-      console.warn(e);
+      clearTimeout(celebrationTimer.current);
+      celebrationTimer.current = setTimeout(() => setCelebrate(false), 4000);
     }
   };
 
@@ -254,10 +255,11 @@ export const IslamicStoryDetail: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-24 text-start">
+    <div data-testid="story-detail" className={cn('min-h-full pb-12 text-start', themeDef.pageClass, themeDef.isDark ? 'force-dark' : 'force-light')}>
+      {prefs.warmEyeCare && <div className="fixed inset-0 bg-amber-500/[0.06] pointer-events-none z-50" aria-hidden="true" />}
       
       {/* Sticky Top Header */}
-      <div className="fixed top-0 left-0 right-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-150 dark:border-slate-800">
+      <div className={cn("sticky top-0 z-40 border-b", themeDef.headerClass)}>
         <div className="px-4 py-3.5 flex items-center justify-between max-w-4xl mx-auto">
           <div className="flex items-center gap-1">
             <BackButton />
@@ -269,7 +271,8 @@ export const IslamicStoryDetail: React.FC = () => {
             <div className="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-75" style={{ width: `${scrollProgress}%` }} />
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
+            <button type="button" data-testid="story-detail-settings" onClick={() => setIsSettingsOpen(true)} aria-label={t('settings')} className={cn('rounded-xl border p-2.5 cursor-pointer', themeDef.cardClass)}><SlidersHorizontal size={18} /></button>
             {/* Font Size Adjusters */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl px-1.5 py-0.5">
               <button 
@@ -326,7 +329,7 @@ export const IslamicStoryDetail: React.FC = () => {
       </div>
 
       {/* Hero Header with category specific color */}
-      <div className={cn("pt-24 pb-16 px-6 bg-gradient-to-br text-white relative overflow-hidden shadow-inner", categoryDetails.color)}>
+      <div className={cn("pt-8 pb-12 px-6 bg-gradient-to-br text-white relative overflow-hidden shadow-inner", categoryDetails.color)}>
         <div className="absolute inset-0 bg-[url('/images/arabesque.png')] opacity-10 mix-blend-overlay"></div>
         <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none" />
         
@@ -354,7 +357,7 @@ export const IslamicStoryDetail: React.FC = () => {
       </div>
 
       {/* Audio Narrator Panel (Floating / Sticky widget) */}
-      <div className="max-w-4xl mx-auto px-4 -mt-6 relative z-30">
+      {!prefs.focusMode && <div className="max-w-4xl mx-auto px-4 -mt-6 relative z-30">
         <div className="bg-white dark:bg-slate-900 border border-slate-250/30 dark:border-slate-800/80 rounded-2xl p-4 shadow-xl shadow-slate-200/50 dark:shadow-none flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center text-white", isSpeaking ? "bg-emerald-500 animate-pulse" : "bg-slate-100 dark:bg-slate-800 text-slate-500")}>
@@ -411,9 +414,10 @@ export const IslamicStoryDetail: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Main Content Area */}
+
       <div className="px-4 sm:px-6 mt-6 max-w-4xl mx-auto space-y-6">
         
         {/* Story completed notification banner */}
@@ -436,15 +440,15 @@ export const IslamicStoryDetail: React.FC = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-9 shadow-md border border-slate-200/40 dark:border-slate-800/85 relative"
+          className={cn("rounded-3xl p-4 sm:p-8 shadow-md border relative", themeDef.cardClass)}
         >
           {/* Main paragraphs */}
           <div 
-            className="text-slate-800 dark:text-slate-100 leading-relaxed font-bold tracking-wide text-start whitespace-pre-line" dir="rtl"
+            data-testid="story-reading-text" className="text-start whitespace-pre-line" dir="rtl"
             style={{ 
               fontSize: `${fontSize}px`, 
-              lineHeight: 1.8,
-              fontFamily: "'Amiri', 'Georgia', serif"
+              lineHeight: LINE_SPACING_MAP[prefs.lineSpacing].value,
+              fontFamily: fontDef.cssFamily
             }}
           >
             {story.content.split('\n\n').map((para, i) => {
@@ -455,8 +459,8 @@ export const IslamicStoryDetail: React.FC = () => {
                   key={i} 
                   className={cn(
                     "mb-6", 
-                    isQuote 
-                      ? "p-5 rounded-2xl bg-slate-50 dark:bg-slate-850 border-r-4 border-amber-500 font-extrabold text-amber-900 dark:text-amber-300 italic" 
+                    isQuote && prefs.highlightVerses
+                      ? cn("p-5 rounded-2xl border-s-4 font-extrabold", themeDef.ayahBoxClass, themeDef.accentTextClass)
                       : ""
                   )}
                 >
@@ -467,6 +471,12 @@ export const IslamicStoryDetail: React.FC = () => {
           </div>
 
           {/* Ending Advice Box */}
+          {prefs.showQuiz && <section data-testid="story-reflection" className={cn('mt-6 rounded-2xl border p-4 space-y-3', themeDef.ayahBoxClass)}>
+            <h3 className="font-black">{t('sq_reflection_question', 'إلى أي قسم تنتمي هذه القصة؟')}</h3>
+            <div className="flex flex-wrap gap-2">{['prophets', 'companions', 'biography', 'quran', 'history', 'wisdom'].map(category => <button type="button" key={category} onClick={() => setReflectionAnswer(category)} aria-pressed={reflectionAnswer === category} className={cn('border rounded-xl px-3 py-2 text-sm font-bold cursor-pointer', reflectionAnswer === category ? themeDef.accentBgClass : themeDef.cardClass)}>{t(`sq_cat_${category}`)}</button>)}</div>
+            {reflectionAnswer && <p role="status" className="font-bold">{t(reflectionAnswer === story.category ? 'sq_reflection_correct' : 'sq_reflection_retry', reflectionAnswer === story.category ? 'أحسنت! إجابة صحيحة.' : 'حاول مرة أخرى، واستعن بعنوان القصة ومضمونها.')}</p>}
+          </section>}
+
           <div className="mt-12 p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-850 dark:to-slate-900 border border-slate-200/50 dark:border-slate-800 text-center text-slate-600 dark:text-slate-300">
             <Sparkles size={24} className="mx-auto mb-3 text-amber-500 opacity-70 animate-pulse" />
             <p className="italic font-black text-base sm:text-lg text-slate-700 dark:text-slate-300">
@@ -485,7 +495,7 @@ export const IslamicStoryDetail: React.FC = () => {
             {isCompleted ? (
               <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-black px-5 py-3 rounded-2xl border border-emerald-500/10 text-xs shadow-inner">
                 <Check size={16} className="stroke-[3]" />
-                <span>{t('sq_completed_done', 'تم إتمام القراءة وجني المكافأة')}</span>
+                <span>{t('sq_recorded_today', 'سُجلت قراءة القصة اليوم')}</span>
               </div>
             ) : (
               <button
@@ -493,12 +503,13 @@ export const IslamicStoryDetail: React.FC = () => {
                 className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-6 py-4 rounded-2xl font-black text-xs shadow-lg shadow-emerald-600/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <BookmarkCheck size={16} />
-                <span>{t('sq_complete_btn', 'إتمام القراءة (+30 نقطة)')}</span>
+                <span>{t('sq_record_today', 'تسجيل قراءة اليوم')}</span>
               </button>
             )}
           </div>
         </motion.div>
       </div>
+      <StorySettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} prefs={prefs} onChange={setPrefs} todayCompletedCount={todayCompleted} />
     </div>
   );
 };

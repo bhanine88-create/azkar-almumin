@@ -1,3 +1,5 @@
+import { useDeferredJsonStorage } from './hooks/useDeferredJsonStorage';
+import { isObsoleteCoreStorageKey } from './utils/storage';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { opensInNativeMushaf, prefetchNativeMushaf } from './services/mushafNative';
 import { UserProgress, AppSettings, AdhkarData, Dhikr, QuranLog, BaqiyatSalihat, WorshipActivity, Bookmark, Challenge, Badge, UnifiedFavoriteItem } from './types';
@@ -99,8 +101,8 @@ const cleanupLegacyStorage = () => {
     for (let i = 0; i < safeLocalStorageLength(); i++) {
       const key = safeLocalStorageKey(i);
       if (key && key.startsWith('believer_')) {
-        // Collect old version keys (v1-v6, v18)
-        if (/_v([1-6]|18)(_|$)/.test(key) || key.endsWith('_v3_1') || key.endsWith('_v3_2')) {
+        // New feature records can legitimately start at v1. Never purge by suffix alone.
+        if (isObsoleteCoreStorageKey(key)) {
           keysToRemove.push(key);
         }
       }
@@ -687,12 +689,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      safeLocalStorageSetItem(STORAGE_KEYS.progress[0], JSON.stringify(progress));
-    }, 1500); 
-    return () => clearTimeout(handler);
-  }, [progress]);
+  useDeferredJsonStorage(STORAGE_KEYS.progress[0], progress);
 
   useEffect(() => {
     const handler = setTimeout(() => {

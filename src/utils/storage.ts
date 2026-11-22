@@ -1,6 +1,10 @@
 // In-memory fallback map for restricted browsers (Safari Private, etc)
 const memoryStorage = new Map<string, string>();
 
+/** Only retired core schemas are disposable; feature version numbers are independent. */
+export const isObsoleteCoreStorageKey = (key: string): boolean =>
+  /^believer_(?:settings|progress|adhkar|adhkar_counts|backup|last_adhkar_reset_date|khatma)_v(?:[1-6]|18)(?:_[12])?$/.test(key);
+
 function isLocalStorageAvailable() {
   try {
     const testKey = '__test__';

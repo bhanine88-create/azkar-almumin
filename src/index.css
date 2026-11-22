@@ -19,6 +19,7 @@
 }
 
 @import "tailwindcss";
+@import "./styles/story-reader-fonts.css";
 
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.force-light, .force-light *)), &:where(.force-dark, .force-dark *));
 
@@ -241,22 +242,9 @@ button, a, [role="button"] {
 }
 
 /* Hadith Snap-Points and Anti-Flicker Card Engine */
-.hadith-snap-container {
-  scroll-snap-type: y mandatory;
-  -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
-  overscroll-behavior-y: contain;
-}
+.hadith-snap-container { touch-action: pan-y; }
 
-.hadith-snap-card {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  -webkit-transform: translateZ(0);
-  transform: translateZ(0);
-  will-change: transform;
-}
+.hadith-snap-card { scroll-snap-align: start; scroll-snap-stop: normal; }
 
 .custom-scrollbar {
   -webkit-overflow-scrolling: touch;

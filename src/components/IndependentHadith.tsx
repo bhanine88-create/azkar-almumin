@@ -1,7 +1,7 @@
 import { useTranslation } from '../i18n';
 import { BackButton } from './ui/BackButton';
 import { AppIcon } from './ui/AppIcon';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppContext } from '../AppContext';
 import { 
@@ -165,7 +165,6 @@ export const IndependentHadith: React.FC = () => {
     }
     return '';
   });
-  const [searchTerm, setSearchTerm] = useState<string>('');
 
   // Modern font customization states
   const [hadithFontSize, setHadithFontSize] = useState<number>(() => {
@@ -455,17 +454,7 @@ export const IndependentHadith: React.FC = () => {
   }, [isGrouped, activeTab, currentTab]);
 
   const activeData = isGrouped ? data.subCategories[currentTab] : data;
-  const rawItems = activeData.items || [];
-  const items = rawItems.filter((item: any) => {
-    const term = searchTerm.toLowerCase().trim();
-    if (!term) return true;
-    return (
-      item.title?.toLowerCase().includes(term) ||
-      item.text?.toLowerCase().includes(term) ||
-      item.explanation?.toLowerCase().includes(term) ||
-      (item.subtitle && item.subtitle.toLowerCase().includes(term))
-    );
-  });
+  const items = activeData.items || [];
   
   // Safely clamp focusIndex
   React.useEffect(() => {
@@ -525,39 +514,27 @@ export const IndependentHadith: React.FC = () => {
     return () => clearTimeout(timeout);
   }, [items.length]);
   
-  // With snapping on, the cards scroll inside their own box. Its height is the
-  // space really left under the sticky header and the toolbar: the old fixed
-  // guess (100vh - 215px) ran past the bottom of phone screens, so the card
-  // that snapped into place was cut off.
-  const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
-  const snapBoxRef = useRef<HTMLDivElement | null>(null);
-  const [snapBoxHeight, setSnapBoxHeight] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const box = snapBoxRef.current;
-    if (!snapScrolling || !box) {
-      setSnapBoxHeight(null);
-      return;
-    }
-    let scroller: HTMLElement | null = box.parentElement;
-    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const area = scroller || (document.scrollingElement as HTMLElement);
-    const measure = () => {
-      const top = box.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
-      const bottomPad = parseFloat(getComputedStyle(area).paddingBottom) || 0;
-      setSnapBoxHeight(Math.max(260, Math.floor(area.clientHeight - top - bottomPad - 6)));
-    };
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stickyHeaderRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const main = containerRef.current?.closest('main');
+    if (!main) return;
+    const previous = main.style.scrollSnapType;
+    const previousPadding = main.style.scrollPaddingTop;
+    const enabled = snapScrolling && readingMode !== 'focus' && !showSettings;
+    main.style.scrollSnapType = enabled ? 'y proximity' : '';
+    const measure = () => { if (enabled) main.style.scrollPaddingTop = `${(stickyHeaderRef.current?.getBoundingClientRect().height || 0) + 8}px`; };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(area);
-    if (stickyHeaderRef.current) observer.observe(stickyHeaderRef.current);
-    return () => observer.disconnect();
-  }, [snapScrolling, readingMode, categoryId, isGrouped ? currentTab : '']);
+    if (enabled && stickyHeaderRef.current) observer.observe(stickyHeaderRef.current);
+    return () => { observer.disconnect(); main.style.scrollSnapType = previous; main.style.scrollPaddingTop = previousPadding; };
+  }, [snapScrolling, readingMode, showSettings]);
 
   const activeThemeKey = userTheme || data.theme;
   const currentTheme = themeStyles[activeThemeKey] || themeStyles['blue'];
 
   return (
-    <div className="relative min-h-screen pb-32 sm:pb-36">
+    <div ref={containerRef} data-testid="hadith-section" className="relative min-h-full pb-8 sm:pb-12 touch-pan-y">
       {/* Background Tint - Fixed across entire page */}
       <div className={cn(
         "fixed inset-0 -z-30 transition-colors duration-1000 opacity-[0.03] dark:opacity-[0.07]",
@@ -579,7 +556,7 @@ export const IndependentHadith: React.FC = () => {
       {/* Phones: header and cards share one hairline, even 3px margin to the screen edges. */}
       <div className="relative z-10 space-y-4 px-[3px] sm:px-5 md:px-6 max-w-5xl mx-auto">
         {/* Sticky Header Container - Title and Category Tabs remain fixed when scrolling */}
-        <div ref={stickyHeaderRef} className="sticky top-0 z-40 pt-1 sm:pt-2 pb-1 bg-white/85 dark:bg-slate-900/90 backdrop-blur-xl transition-all duration-300">
+        <div ref={stickyHeaderRef} className={cn("z-40 pt-1 sm:pt-2 pb-1 bg-white/85 dark:bg-slate-900/90 backdrop-blur-xl transition-all duration-300", !showSettings && "sticky top-0")}>
           <div 
             className={cn(
               "relative overflow-hidden rounded-2xl p-3.5 sm:p-4 shadow-xl transition-all duration-300 border border-white/20 flex flex-col gap-2.5",
@@ -599,13 +576,13 @@ export const IndependentHadith: React.FC = () => {
                   </div>
                   <div>
                     <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-md">{t(`ih_title_${categoryId}`, data.title)}</h2>
-                    <p className="text-[10px] sm:text-xs font-bold text-white/80 uppercase tracking-widest mt-0.5">{t(`ih_subtitle_${categoryId}`, data.subtitle)}</p>
+                    <p className="text-[10px] sm:text-xs font-bold text-white/80 uppercase tracking-widest mt-0.5">{t(`ih_subtitle_${categoryId}`, data.subtitle)} · {items.length} {t('hadith_count_suffix', 'حديث شريف')}</p>
                   </div>
                 </div>
               </div>
 
               <button
-                onClick={() => setShowSettings(!showSettings)}
+                data-testid="hadith-settings" onClick={() => setShowSettings(!showSettings)}
                 className={cn(
                   "p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-center",
                   showSettings 
@@ -614,7 +591,7 @@ export const IndependentHadith: React.FC = () => {
                 )}
                 title={t('customize_hadith_font', 'تخصيص شكل وحجم الخط الشريف')}
               >
-                <Settings2 size={18} className={cn("transition-transform duration-300", showSettings && "rotate-45")} />
+                <Settings2 size={16} className={cn("transition-transform duration-300", showSettings && "rotate-45")} /><span className="ms-1.5 text-xs font-black">{t('settings')}</span>
               </button>
             </div>
 
@@ -636,7 +613,6 @@ export const IndependentHadith: React.FC = () => {
                         triggerHaptic('light');
                         navigate(`/sunnah-hadith/${sec.id}`);
                         setExpandedId(null);
-                        setSearchTerm('');
                         setFocusIndex(0);
                       }
                     }}
@@ -666,7 +642,6 @@ export const IndependentHadith: React.FC = () => {
                         triggerHaptic('light');
                         setActiveTab(key);
                         setExpandedId(null);
-                        setSearchTerm('');
                         setFocusIndex(0);
                       }}
                       className={cn(
@@ -720,6 +695,19 @@ export const IndependentHadith: React.FC = () => {
                         <X size={16} />
                       </button>
                     </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2" data-testid="hadith-view-settings">
+                    <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2">
+                      <span className="text-xs font-black text-white">{t('reading_mode_label', 'طريقة عرض الأحاديث')}</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['grid', 'scroll', 'focus'] as const).map(mode => <button type="button" key={mode} data-reading-mode={mode} onClick={() => handleUpdateReadingMode(mode)} className={cn('rounded-xl px-3 py-2 text-xs font-bold cursor-pointer', readingMode === mode ? 'bg-white text-slate-900' : 'bg-black/20 text-white')} aria-pressed={readingMode === mode}>{t(mode === 'grid' ? 'cards_grid' : mode === 'scroll' ? 'continuous_list' : 'single_card')}</button>)}
+                      </div>
+                    </div>
+                    <button type="button" role="switch" aria-checked={snapScrolling} onClick={() => setSnapScrolling(previous => { const next = !previous; safeLocalStorageSetItem('hadith-snap-scroll', String(next)); return next; })} className="flex items-center justify-between gap-3 rounded-2xl bg-white/5 border border-white/10 p-3.5 text-white text-start cursor-pointer">
+                      <span className="text-xs font-black flex items-center gap-2"><Magnet size={15} />{t('snap_cards_setting', 'تثبيت البطاقات أثناء التمرير')}</span>
+                      <span className={cn('w-10 h-6 rounded-full p-1 shrink-0', snapScrolling ? 'bg-emerald-400' : 'bg-white/20')}><span className={cn('block w-4 h-4 rounded-full bg-slate-900', snapScrolling && 'ms-auto')} /></span>
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1376,10 +1364,10 @@ export const IndependentHadith: React.FC = () => {
                 id={cardId}
                 className={cn(
                   "w-full transition-all duration-300 transform-gpu [backface-visibility:hidden] [transform:translateZ(0)] will-change-transform",
-                  snapScrolling && "hadith-snap-card snap-start snap-always scroll-mt-3 sm:scroll-mt-4",
+                  snapScrolling && "hadith-snap-card snap-start scroll-mt-2",
                   isFocus ? "w-full mx-auto" : "h-full flex flex-col w-full mx-auto"
                 )}
-                style={snapScrolling ? { scrollSnapAlign: 'start', scrollSnapStop: 'always' } : undefined}
+                style={snapScrolling ? { scrollSnapAlign: 'start' } : undefined}
               >
                 <div className={cn(
                   "relative rounded-2xl border-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_38px_rgba(0,0,0,0.13)] transition-all duration-300 w-full overflow-hidden text-white flex-1 flex flex-col justify-between p-3.5 sm:p-5 transform-gpu [backface-visibility:hidden]",
@@ -1577,138 +1565,14 @@ export const IndependentHadith: React.FC = () => {
 
           return (
             <>
-              {/* Search and Quick Filters Bar (not on the hadith of the day: the card needs the room) */}
-              {categoryId !== 'daily' && (
-              <div className="relative mb-3">
-                <div className="relative flex items-center">
-                  <Search size={16} className="absolute right-3.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => {
-                      setSearchTerm(e.target.value);
-                      setFocusIndex(0);
-                    }}
-                    placeholder={t('search_hadith_placeholder', 'ابحث في الأحاديث الشريفة أو الفوائد والأحكام...')}
-                    className="w-full pl-9 pr-10 py-2.5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-sm"
-                  />
-                  {searchTerm && (
-                    <button
-                      onClick={() => setSearchTerm('')}
-                      className="absolute left-3 p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-              </div>
-              )}
-
-              {/* View Mode Switcher Toolbar */}
-              {rawItems.length > 0 && (
-                <div className="flex items-center justify-between gap-2 px-1 mb-2 flex-nowrap">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
-                    <span className="text-xs font-black text-slate-700 dark:text-slate-200 whitespace-nowrap truncate">
-                      {items.length} {t('hadith_count_suffix', 'حديث شريف')}
-                      {searchTerm && <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold mr-1">{t('ih_of_total', '(من {{total}})', { total: rawItems.length })}</span>}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {/* CSS Snap-Points Toggle */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setSnapScrolling(prev => {
-                          const next = !prev;
-                          safeLocalStorageSetItem('hadith-snap-scroll', String(next));
-                          return next;
-                        });
-                      }}
-                      className={cn(
-                        "px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer select-none border",
-                        snapScrolling
-                          ? "bg-amber-400/15 border-amber-400/40 text-amber-700 dark:text-amber-300 shadow-sm"
-                          : "bg-slate-200/60 dark:bg-slate-800/60 border-slate-300/40 dark:border-slate-700/40 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-                      )}
-                      title={snapScrolling ? t('snap_scroll_enabled', 'تثبيت البطاقات في مكانها مفعل (CSS Snap Points)') : t('snap_scroll_disabled', 'تفعيل تثبيت البطاقات أثناء التمرير')}
-                    >
-                      <Magnet size={13} className={snapScrolling ? "text-amber-500 animate-pulse" : "text-slate-400"} />
-                      <span className="hidden min-[430px]:inline text-[11px] sm:text-xs">{t('snap_cards', 'تثبيت البطاقات')}</span>
-                      {snapScrolling && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>}
-                    </button>
-
-                    {/* View Modes Switcher */}
-                    <div className="flex items-center gap-1 bg-slate-200/75 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-300/50 dark:border-slate-700/60 shadow-inner">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          handleUpdateReadingMode('grid');
-                        }}
-                        className={cn(
-                          "px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer select-none",
-                          readingMode === 'grid'
-                            ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm scale-102"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                        )}
-                        title={t('grid_cards_tooltip', 'عرض الأحاديث في شبكة بطاقات متناسقة')}
-                      >
-                        <LayoutGrid size={13} className={readingMode === 'grid' ? "text-amber-500" : ""} />
-                        <span className="hidden xs:inline">{t('grid_cards', 'شبكة بطاقات')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          handleUpdateReadingMode('scroll');
-                        }}
-                        className={cn(
-                          "px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer select-none",
-                          readingMode === 'scroll'
-                            ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm scale-102"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                        )}
-                        title={t('continuous_list_tooltip', 'عرض الأحاديث في قائمة متتالية')}
-                      >
-                        <Layers size={13} className={readingMode === 'scroll' ? "text-amber-500" : ""} />
-                        <span className="hidden xs:inline">{t('continuous_list', 'قائمة متتالية')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          handleUpdateReadingMode('focus');
-                        }}
-                        className={cn(
-                          "px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer select-none",
-                          readingMode === 'focus'
-                            ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm scale-102"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                        )}
-                        title={t('single_card_tooltip', 'عرض الأحاديث في بطاقة فردية')}
-                      >
-                        <Square size={13} className={readingMode === 'focus' ? "text-amber-500" : ""} />
-                        <span className="hidden xs:inline">{t('single_card', 'بطاقة فردية')}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Hadith Cards Container */}
               <div>
-                {items.length === 0 ? (
+              {items.length === 0 ? (
                   showEmpty ? (
                     <div className="flex flex-col items-center justify-center p-12 text-center bg-white/40 dark:bg-slate-800/25 rounded-2xl border-2 border-dashed border-slate-200/65 dark:border-slate-700/50">
-                      <Search size={40} className="mb-4 text-slate-400 dark:text-slate-500 animate-pulse" />
-                      <p className="font-black text-lg text-slate-700 dark:text-slate-300">{t('no_search_results', 'لم نجد نتائج للبحث')}</p>
+                      <BookOpen size={40} className="mb-4 text-slate-400 dark:text-slate-500 animate-pulse" />
+                      <p className="font-black text-lg text-slate-700 dark:text-slate-300">{t('ih_section_empty')}</p>
                       <p className="text-xs text-slate-400 dark:text-slate-500 mt-2 font-bold max-w-sm leading-relaxed">
-                        {t('search_hint', 'حاول البحث بكلمات أخرى، أو اختر تبويباً آخر بالأعلى.')}
+                        {t('ih_section_empty_hint')}
                       </p>
                     </div>
                   ) : (
@@ -1893,10 +1757,9 @@ export const IndependentHadith: React.FC = () => {
                       categoryId === 'daily'
                         ? "grid grid-cols-1 gap-3.5 sm:gap-5 items-stretch transition-all duration-300 max-w-5xl mx-auto w-full"
                         : "grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-stretch transition-all duration-300 max-w-5xl mx-auto w-full",
-                      snapScrolling && "hadith-snap-container snap-y snap-mandatory overflow-y-auto max-h-[calc(100vh-215px)] sm:max-h-[calc(100vh-235px)] py-2 custom-scrollbar-modern scroll-pt-3 sm:scroll-pt-4 overscroll-contain"
+                      snapScrolling && "hadith-snap-container py-2 scroll-pt-3 sm:scroll-pt-4 touch-pan-y"
                     )}
-                    ref={snapBoxRef}
-                    style={snapScrolling ? { scrollSnapType: 'y mandatory', scrollBehavior: 'smooth', ...(snapBoxHeight ? { maxHeight: snapBoxHeight } : {}) } : undefined}
+
                   >
                     {items.map((hadith: any, index: number) => renderHadithCard(hadith, index, false))}
                   </div>
@@ -1905,10 +1768,9 @@ export const IndependentHadith: React.FC = () => {
                   <div 
                     className={cn(
                       "flex flex-col gap-3.5 sm:gap-5 max-w-5xl mx-auto w-full transition-all duration-300",
-                      snapScrolling && "hadith-snap-container snap-y snap-mandatory overflow-y-auto max-h-[calc(100vh-215px)] sm:max-h-[calc(100vh-235px)] py-2 custom-scrollbar-modern scroll-pt-3 sm:scroll-pt-4 overscroll-contain"
+                      snapScrolling && "hadith-snap-container py-2 scroll-pt-3 sm:scroll-pt-4 touch-pan-y"
                     )}
-                    ref={snapBoxRef}
-                    style={snapScrolling ? { scrollSnapType: 'y mandatory', scrollBehavior: 'smooth', ...(snapBoxHeight ? { maxHeight: snapBoxHeight } : {}) } : undefined}
+
                   >
                     {items.map((hadith: any, index: number) => renderHadithCard(hadith, index, false))}
                   </div>

@@ -1,9 +1,10 @@
+import { useDeferredJsonStorage } from '../hooks/useDeferredJsonStorage';
 import {
   littleMuslimText as lm,
   localizeLittleMuslimData,
 } from "../i18n/littleMuslimText";
 import { useTranslation } from "../i18n";
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   LITTLE_MUSLIM_PROGRESS_KEY,
   LittleMuslimProgress,
@@ -1673,6 +1674,7 @@ function playEncouragingChime(kind: "task" | "complete") {
       gain.connect(kidChimeCtx.destination);
       osc.start(startAt);
       osc.stop(startAt + duration + 0.02);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     });
   } catch {
     // Ignore audio context restriction errors gracefully
@@ -1732,10 +1734,28 @@ export const LittleMuslim: React.FC = () => {
     KID_AQEEDAH_LESSONS,
     RELIGION_LEVELS,
   } = useMemo(getLittleMuslimContent, [currentLang, t]);
+  const transientTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const transient = (key: string, callback: () => void, delay: number) => {
+    clearTimeout(transientTimers.current.get(key));
+    const timer = setTimeout(() => { transientTimers.current.delete(key); callback(); }, delay);
+    transientTimers.current.set(key, timer);
+  };
+  useEffect(() => () => {
+    transientTimers.current.forEach(clearTimeout);
+    transientTimers.current.clear();
+    kidChimeCtx?.close().catch(() => {});
+    kidChimeCtx = null;
+  }, []);
   const [todayKey, setTodayKey] = useState(getTodayDateKey);
   useEffect(() => {
-    const refreshDay = () => setTodayKey(getTodayDateKey());
-    const timer = window.setInterval(refreshDay, 30000);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const refreshDay = () => {
+      clearInterval(timer);
+      if (document.hidden) return;
+      setTodayKey(getTodayDateKey());
+      timer = setInterval(() => setTodayKey(getTodayDateKey()), 30000);
+    };
+    refreshDay();
     document.addEventListener("visibilitychange", refreshDay);
     return () => {
       window.clearInterval(timer);
@@ -1787,9 +1807,7 @@ export const LittleMuslim: React.FC = () => {
     return DEFAULT_SETTINGS;
   });
 
-  useEffect(() => {
-    safeLocalStorageSetItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
-  }, [progress]);
+  useDeferredJsonStorage(PROGRESS_STORAGE_KEY, progress);
 
   useEffect(() => {
     safeLocalStorageSetItem(SETTINGS_STORAGE_KEY, JSON.stringify(kidSettings));
@@ -1820,9 +1838,7 @@ export const LittleMuslim: React.FC = () => {
     KID_TASBIH_PHRASES[0].id
   );
   const [tasbihRoundCount, setTasbihRoundCount] = useState<number>(0);
-  const [selectedPrayerName, setSelectedPrayerName] = useState<string>(
-    lm("الفجر")
-  );
+  const [selectedPrayerIndex, setSelectedPrayerIndex] = useState(0);
   const [activeFundamentalId, setActiveFundamentalId] = useState<string>(
     THREE_FUNDAMENTALS_KIDS[0].id
   );
@@ -1832,10 +1848,10 @@ export const LittleMuslim: React.FC = () => {
 
   const selectedPrayer = useMemo(() => {
     return (
-      PRAYER_RAKATS.find((p) => p.name === selectedPrayerName) ||
+      PRAYER_RAKATS[selectedPrayerIndex] ||
       PRAYER_RAKATS[0]
     );
-  }, [selectedPrayerName, currentLang, t]);
+  }, [selectedPrayerIndex, currentLang, t]);
 
   // Quiz state
   const [quizIdx, setQuizIdx] = useState(0);
@@ -2056,7 +2072,7 @@ export const LittleMuslim: React.FC = () => {
     if (current >= item.targetCount) return;
 
     setPulsingId(item.id);
-    setTimeout(
+    transient("pulse",
       () => setPulsingId((prev) => (prev === item.id ? null : prev)),
       240
     );
@@ -2309,7 +2325,7 @@ export const LittleMuslim: React.FC = () => {
 
     if (!already) {
       setBurstTaskId(taskId);
-      setTimeout(
+      transient("burst",
         () => setBurstTaskId((prev) => (prev === taskId ? null : prev)),
         700
       );
@@ -3917,7 +3933,7 @@ export const LittleMuslim: React.FC = () => {
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.95 }}
-                  onClick={handleKidTasbihTap}
+                  data-testid="kid-tasbih-tap" onClick={handleKidTasbihTap}
                   className={cn(
                     "min-h-[54px] px-5 rounded-2xl bg-gradient-to-r text-white font-black text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer shrink-0 tabular-nums",
                     activeTasbih.activeGrad
@@ -4522,14 +4538,15 @@ export const LittleMuslim: React.FC = () => {
               {/* 5 Prayers Cards Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {PRAYER_RAKATS.map((pr, idx) => {
-                  const isSelected = selectedPrayerName === pr.name;
+                  const isSelected = selectedPrayerIndex === idx;
                   return (
                     <button
-                      key={pr.name}
+                      key={idx}
+                      data-testid={`kid-prayer-lesson-${idx}`}
                       type="button"
                       onClick={() => {
                         triggerHaptic("light");
-                        setSelectedPrayerName(pr.name);
+                        setSelectedPrayerIndex(idx);
                       }}
                       className={cn(
                         "rounded-2xl bg-gradient-to-br text-white p-3.5 sm:p-4 text-center space-y-1 shadow-sm transition-all cursor-pointer relative",

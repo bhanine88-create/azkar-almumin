@@ -843,7 +843,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
   completedGameRounds,
   onGameRoundWon,
 }) => {
-  const { currentLang } = useTranslation();
+  const { currentLang, t } = useTranslation();
   const {
     MATCH_PAIRS,
     ORDERED_ISLAM_PILLARS,
@@ -859,7 +859,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
         MEMORY_ROUNDS: BASE_MEMORY_ROUNDS,
         SCHOOL_LIFE_SCENARIOS: BASE_SCHOOL_LIFE_SCENARIOS,
       }),
-    [currentLang]
+    [currentLang, t]
   );
   const memoryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearMemoryTimer = () => {
@@ -877,7 +877,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
   const filteredSituations = useMemo(() => {
     if (situationCategory === "all") return MATCH_PAIRS;
     return MATCH_PAIRS.filter((p) => p.category === situationCategory);
-  }, [situationCategory]);
+  }, [situationCategory, MATCH_PAIRS]);
 
   const [pickedSituationId, setPickedSituationId] = useState<string | null>(
     null
@@ -887,7 +887,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
 
   const selectedSituationPair = useMemo(
     () => MATCH_PAIRS.find((p) => p.id === pickedSituationId) || null,
-    [pickedSituationId]
+    [pickedSituationId, MATCH_PAIRS]
   );
 
   // Memory Flip Mode state (4 pairs = 8 cards: 4 situation tiles + 4 dhikr tiles)
@@ -901,7 +901,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
   const currentMemoryPairs = useMemo(() => {
     const round = MEMORY_ROUNDS[memoryRoundIdx] || MEMORY_ROUNDS[0];
     return MATCH_PAIRS.slice(round.start, round.end);
-  }, [memoryRoundIdx]);
+  }, [memoryRoundIdx, MEMORY_ROUNDS, MATCH_PAIRS]);
 
   const buildMemoryDeck = useCallback(
     (pairs: DhikrMatchPair[]): MemoryCard[] => {
@@ -948,7 +948,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
       setMemoryMoves(0);
       setMemoryLocked(false);
     },
-    [buildMemoryDeck]
+    [buildMemoryDeck, MEMORY_ROUNDS, MATCH_PAIRS]
   );
 
   const resetConnectProgress = () => {
@@ -1086,7 +1086,7 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
     return scenarioSetIdx === 0
       ? SCHOOL_LIFE_SCENARIOS.slice(0, 4)
       : SCHOOL_LIFE_SCENARIOS.slice(4, 8);
-  }, [scenarioSetIdx, currentLang]);
+  }, [scenarioSetIdx, SCHOOL_LIFE_SCENARIOS]);
 
   const currentScenario = activeScenarios[scenarioStep] || activeScenarios[0];
 
@@ -1590,7 +1590,8 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
                 </motion.div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {memoryDeck.map((card) => {
+                  {memoryDeck.map((savedCard) => {
+                    const card = { ...savedCard, pair: MATCH_PAIRS.find(pair => pair.id === savedCard.pairId) || savedCard.pair };
                     const isMatched = memoryMatchedPairIds.includes(
                       card.pairId
                     );
@@ -1830,7 +1831,8 @@ export const LittleMuslimGames: React.FC<LittleMuslimGamesProps> = ({
 
           {/* Shuffled Pillar Choices Bank (Full-Width Responsive Cards with Larger Fonts) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 w-full">
-            {shuffledPillarBank.map((pillar) => {
+            {shuffledPillarBank.map((savedPillar) => {
+              const pillar = ORDERED_ISLAM_PILLARS.find(item => item.id === savedPillar.id) || savedPillar;
               const isPlaced = placedPillars.some((p) => p.id === pillar.id);
               return (
                 <button
