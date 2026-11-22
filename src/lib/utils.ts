@@ -92,6 +92,7 @@ export function getHijriDate(date: Date = new Date(), offset: number = 0, lang: 
 export function getGregorianDate(date: Date = new Date(), lang: string = 'ar') {
   const locale = getLocaleCode(lang);
   return new Intl.DateTimeFormat(locale, {
+    calendar: 'gregory',
     day: 'numeric',
     month: 'long',
     year: 'numeric'

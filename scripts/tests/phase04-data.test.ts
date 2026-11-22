@@ -10,6 +10,9 @@ Object.assign(globalThis, { localStorage: {
 }});
 const store = await import('../../src/utils/storiesStorage');
 const { isObsoleteCoreStorageKey } = await import('../../src/utils/storage');
+const { getGregorianDate } = await import('../../src/lib/utils');
+const displayed = getGregorianDate(new Date(2026, 10, 22, 12), 'ar').replace(/[٠-٩]/g, char => String('٠١٢٣٤٥٦٧٨٩'.indexOf(char)));
+assert(displayed.includes('2026') && displayed.includes('نوفمبر'), displayed);
 for (const key of ['believer_stories_preferences_v1', 'believer_story_daily_log_v1', 'believer_notif_sync_v1', 'believer_stage2_presentation_v1', 'believer_adhkar_defaults_v5_active', 'believer_settings_v31']) assert.equal(isObsoleteCoreStorageKey(key), false, key);
 for (const key of ['believer_settings_v3', 'believer_backup_v3_2', 'believer_progress_v18']) assert.equal(isObsoleteCoreStorageKey(key), true, key);
 for (const raw of ['null', '[]', '{broken', '{"fontSize":1000,"dailyGoal":100,"theme":"missing"}']) {
