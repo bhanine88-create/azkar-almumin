@@ -1328,8 +1328,10 @@ const SortableWirdCard: React.FC<{
   return (
     <div
       ref={setNodeRef}
+      data-testid="personal-awrad-card"
+      data-wird-id={id}
       style={style}
-      className={cn("h-full flex flex-col", isDragging && "select-none")}
+      className={cn("w-full min-w-0 h-full flex flex-col", isDragging && "select-none")}
     >
       {children({ attributes, listeners, isDragging })}
     </div>
@@ -2759,7 +2761,7 @@ export const PersonalAwrad: React.FC = () => {
       </header>
 
       {/* Main Container */}
-      <div className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-3 sm:py-4 pb-16 space-y-3 sm:space-y-4">
+      <div className="flex-1 w-full min-w-0 px-1 sm:px-2 py-3 sm:py-4 pb-16 space-y-3 sm:space-y-4">
         {/* Hero Banner / Profile Card — Ultra-Compact Collapsible Layout for Small Screens */}
         <section
           className={cn(
@@ -4825,7 +4827,7 @@ export const PersonalAwrad: React.FC = () => {
                         )}
 
                         {/* 2. Page Title & Circular Progress Gauge */}
-                        <div className="px-4 sm:px-5 pt-3.5 pb-2.5 flex items-start justify-between gap-3 relative z-10">
+                        <div className="px-2.5 sm:px-4 pt-3.5 pb-2.5 flex items-start justify-between gap-3 relative z-10">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               {cardStyleId === "bullet_grid" && (
@@ -4948,10 +4950,10 @@ export const PersonalAwrad: React.FC = () => {
                         </div>
 
                         {/* 3. Notebook Writing Sheet (Dhikr Body + Margin Note) */}
-                        <div className="px-4 sm:px-5 flex-1 flex flex-col relative z-10">
+                        <div className="px-2 sm:px-3 flex-1 flex flex-col relative z-10">
                           <div
                             className={cn(
-                              "flex-1 rounded-xl px-3.5 sm:px-4 py-3 border transition-colors",
+                              "flex-1 min-w-0 rounded-xl px-2.5 sm:px-3 py-3 border transition-colors",
                               isQuarantined
                                 ? "bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700"
                                 : cardStyleId === "glass_modern" &&
@@ -4992,6 +4994,7 @@ export const PersonalAwrad: React.FC = () => {
                             ) : (
                               <>
                                 <p
+                                  data-testid="personal-awrad-text"
                                   className={cn(
                                     "font-bold whitespace-pre-line select-text",
                                     isDarkCard
@@ -5040,7 +5043,7 @@ export const PersonalAwrad: React.FC = () => {
                         {/* 4. Interactive Counter Controls & Notebook Footer Toolbar */}
                         <div className="pt-3 mt-1 space-y-2 relative z-10">
                           {/* Tactile Tasbih Row */}
-                          <div className="px-4 sm:px-5 flex items-center gap-2">
+                          <div className="px-2.5 sm:px-4 flex items-center gap-2">
                             <button
                               type="button"
                               disabled={isQuarantined}
@@ -5449,7 +5452,7 @@ export const PersonalAwrad: React.FC = () => {
                                   className={cn(
                                     "grid gap-4 sm:gap-5",
                                     gridLayoutMode === "single"
-                                      ? "grid-cols-1 max-w-3xl mx-auto w-full"
+                                      ? "grid-cols-1 w-full"
                                       : "grid-cols-1 lg:grid-cols-2"
                                   )}
                                 >
@@ -5514,7 +5517,7 @@ export const PersonalAwrad: React.FC = () => {
                       className={cn(
                         "grid gap-4 sm:gap-5",
                         gridLayoutMode === "single"
-                          ? "grid-cols-1 max-w-3xl mx-auto w-full"
+                          ? "grid-cols-1 w-full"
                           : "grid-cols-1 lg:grid-cols-2"
                       )}
                     >
