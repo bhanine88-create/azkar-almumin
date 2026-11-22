@@ -9,6 +9,7 @@ import { useSmartNavigation } from "../lib/navigation";
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { useAppStability } from '../services/stabilityManager';
+import { LearningSectionCards } from './LearningSectionCards';
 import { BookmarkCheck } from 'lucide-react';
 
 interface AdhkarItem {
@@ -305,7 +306,6 @@ const AdhkarHub: React.FC = () => {
       title: t('essential_daily_adhkar'),
       description: t('essential_daily_adhkar_desc'),
       items: [
-        { to: '/personal-awrad', title: t('pa_title', 'أذكاري الخاصة'), subtitle: t('pa_hub_description', 'مساحتك الخاصة لإضافة ومتابعة أذكارك وأدعيتك القرآنية والنبوية'), icon: <BookmarkCheck size={22} />, color: 'from-rose-600 via-rose-700 to-red-950', shadow: 'shadow-xl shadow-rose-950/30' },
         { to: "/adhkar/morning", title: t('morning_adhkar'), subtitle: t('sub_morning'), icon: <Sunrise size={22} />, color: "from-amber-500 to-orange-600", shadow: "shadow-lg shadow-amber-500/30" },
         { to: "/adhkar/evening", title: t('evening_adhkar'), subtitle: t('sub_evening'), icon: <Sunset size={22} />, color: "from-indigo-600 to-violet-700", shadow: "shadow-lg shadow-indigo-500/30" },
         { to: "/adhkar/sleeping", title: t('adhkar_sleeping'), subtitle: t('sub_sleeping'), icon: <Moon size={22} />, color: "from-indigo-900 to-purple-800", shadow: "shadow-lg shadow-indigo-900/30" },
@@ -427,6 +427,7 @@ const AdhkarHub: React.FC = () => {
                 )}
               </div>
 
+              {sectionIdx === 0 && <div className="mb-3"><LearningSectionCards /></div>}
               <div className={cn(
                 "grid gap-3",
                 settings.adhkarLayout === 'list' 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { opensInNativeMushaf, prefetchNativeMushaf } from './services/mushafNative';
 import { UserProgress, AppSettings, AdhkarData, Dhikr, QuranLog, BaqiyatSalihat, WorshipActivity, Bookmark, Challenge, Badge, UnifiedFavoriteItem } from './types';
+import { RANDOM_DHIKR_TEXTS, migrateRandomDhikrCatalog } from './services/randomDhikrCatalog';
 import { ADHKAR_DATA as INITIAL_ADHKAR_DATA } from './constants';
 import { mushafService } from './services/mushafService';
 import { quranOfflineService } from './services/quranOfflineService';
@@ -240,21 +241,8 @@ export const OFFICIAL_DEFAULT_SETTINGS: AppSettings = {
   namesOfAllahAutoPlay: false,
   namesOfAllahAutoPlaySpeed: 4,
   namesOfAllahFavoriteIds: [],
-  customRandomAdhkar: [
-    "سبحان الله",
-    "الحمد لله",
-    "لا إله إلا الله",
-    "الله أكبر",
-    "لا حول ولا قوة إلا بالله",
-    "اللهم صلِّ وسلم على نبينا محمد",
-    "أستغفر الله العظيم وأتوب إليه",
-    "سبحان الله وبحمده، سبحان الله العظيم",
-    "حسبي الله ونعم الوكيل",
-    "لا إله إلا أنت سبحانك إني كنت من الظالمين",
-    "اللهم إنك عفو تحب العفو فاعف عني",
-    "يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين",
-    "اللهم آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار"
-  ],
+  customRandomAdhkar: RANDOM_DHIKR_TEXTS,
+  randomDhikrCatalogVersion: 2,
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -383,6 +371,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       { id: 'adhkar', name: 'أذكار الصباح والمساء', isVisible: true },
       { id: 'prayer_times', name: 'مواقيت الصلاة', isVisible: true },
       { id: 'personal_awrad', name: 'أذكاري الخاصة', isVisible: true },
+      { id: 'little_muslim', name: 'المسلم الصغير', isVisible: true },
       { id: 'names_qibla', name: 'أسماء الله والقبلة', isVisible: true },
       { id: 'daily_widget', name: 'الآية والذكر اليومي', isVisible: true },
       { id: 'heart_feelings', name: 'كيف حال قلبك اليوم؟ (طِبّ القلوب)', isVisible: true },
@@ -407,6 +396,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         defaultWidgets.forEach(dw => {
           if (!merged.find((w: any) => w.id === dw.id)) {
             if (dw.id === 'personal_awrad') merged.splice(Math.max(0, merged.findIndex((w: any) => w.id === 'prayer_times') + 1), 0, dw);
+            else if (dw.id === 'little_muslim') merged.splice(Math.max(0, merged.findIndex((w: any) => w.id === 'personal_awrad') + 1), 0, dw);
             else merged.push(dw);
           }
         });
@@ -536,7 +526,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           merged.primaryColor = defaultSettings.primaryColor;
         }
         const { updatedSettings: controlledSettings } = adhkarNotificationController.ensureDefaultsActive(merged);
-        return controlledSettings;
+        return migrateRandomDhikrCatalog({ ...controlledSettings, randomDhikrCatalogVersion: parsed.randomDhikrCatalogVersion });
       } catch (e) {
         const { updatedSettings: guaranteedDefaults } = adhkarNotificationController.ensureDefaultsActive(defaultSettings);
         return guaranteedDefaults;
@@ -876,7 +866,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setProgress(prev => ({ ...prev, ...cloudProgress }));
         }
         if (cloudSettings) {
-          setSettings(prev => ({ ...prev, ...cloudSettings }));
+          setSettings(prev => migrateRandomDhikrCatalog({ ...prev, ...cloudSettings, randomDhikrCatalogVersion: cloudSettings.randomDhikrCatalogVersion }));
         }
       }
     };
@@ -906,7 +896,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               setProgress(prev => ({ ...prev, ...cloudProfile.progress }));
             }
             if (cloudProfile.settings) {
-              setSettings(prev => ({ ...prev, ...cloudProfile.settings }));
+              setSettings(prev => migrateRandomDhikrCatalog({ ...prev, ...cloudProfile.settings, randomDhikrCatalogVersion: cloudProfile.settings.randomDhikrCatalogVersion }));
             }
           }
         } catch (err) {

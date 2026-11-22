@@ -1,3 +1,4 @@
+import randomDhikrCards from '../data/randomDhikrCards.json';
 import { BackButton } from './ui/BackButton';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -2076,15 +2077,15 @@ export const Settings: React.FC = () => {
                    {[
                      { 
                        title: t('short_adhkar_preset', '✨ أذكار قصيرة'), 
-                       items: ["سبحان الله وبحمده سبحان الله العظيم", "أستغفر الله العظيم وأتوب إليه", "لا حول ولا قوة إلا بالله العلي العظيم", "سبحان الله والحمد لله ولا إله إلا الله والله أكبر"] 
+                       items: randomDhikrCards.filter(card => card.category.startsWith('ذكر') || card.category === 'استغفار').map(card => card.text)
                      },
                      { 
                        title: t('salawat_preset', '🌸 الصلاة على النبي'), 
-                       items: ["اللهم صلِّ وسلم وبارك على نبينا محمد", "اللهم صلِّ على محمد وعلى آل محمد كما صليت على إبراهيم"] 
+                       items: randomDhikrCards.filter(card => card.category === 'صلاة على النبي').map(card => card.text)
                      },
                      { 
                        title: t('quranic_duas_preset', '🤲 أدعية قرآنية'), 
-                       items: ["يا مقلب القلوب ثبت قلبي على دينك", "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم"] 
+                       items: randomDhikrCards.filter(card => card.category === 'دعاء قرآني').map(card => card.text)
                      }
                    ].map((preset, idx) => (
                      <button

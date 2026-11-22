@@ -206,6 +206,7 @@ export interface AppSettings {
   randomAdhkarSound?: string;
   randomAdhkarNotificationType?: 'both' | 'banner' | 'system';
   customRandomAdhkar?: string[]; // User's custom random dhikrs
+  randomDhikrCatalogVersion?: number;
   prayerNotificationsEnabled?: boolean;
   prayerNotificationSettings?: Record<string, boolean>;
   prayerCalcMethod?: string; // e.g., '4' for Umm Al-Qura

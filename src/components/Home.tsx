@@ -6,6 +6,7 @@ import { cn, getHijriDate, getGregorianDate, getDayName, getLevelRank, triggerHa
 import { Compass, Heart } from 'lucide-react';
 import { BookmarkCheck } from 'lucide-react';
 import { DailyAyahDhikrWidget } from './DailyAyahDhikrWidget';
+import { LearningSectionCards } from './LearningSectionCards';
 import { HeartFeelingsWidget } from './HeartFeelingsWidget';
 
 import { useTranslation } from '../i18n';
@@ -263,7 +264,7 @@ export const Home: React.FC = () => {
 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-          {widgets.filter(w => w.isVisible).map(widget => (
+          {widgets.filter(w => w.isVisible && (w.id !== 'little_muslim' || !widgets.some(other => other.id === 'personal_awrad' && other.isVisible))).map(widget => (
             <HomeWidgetCard
               key={widget.id}
               id={widget.id}
@@ -274,6 +275,8 @@ export const Home: React.FC = () => {
               hijriOffset={settings.hijriOffset}
               isMorningCompleted={isMorningCompleted}
               isEveningCompleted={isEveningCompleted}
+              showPersonalAwrad={widgets.some(w => w.id === 'personal_awrad' && w.isVisible)}
+              showLittleMuslim={widgets.some(w => w.id === 'little_muslim' && w.isVisible)}
             />
           ))}
       </div>
@@ -293,6 +296,8 @@ interface HomeWidgetCardProps {
   hijriOffset: number;
   isMorningCompleted: boolean;
   isEveningCompleted: boolean;
+  showPersonalAwrad: boolean;
+  showLittleMuslim: boolean;
 }
 
 /**
@@ -300,7 +305,7 @@ interface HomeWidgetCardProps {
  * the app state (progress, settings) re-renders only the cards it touches, not
  * the whole menu.
  */
-const HomeWidgetCard = React.memo<HomeWidgetCardProps>(({ id, t, navigate, isRtl, currentLang, hijriOffset, isMorningCompleted, isEveningCompleted }) => {
+const HomeWidgetCard = React.memo<HomeWidgetCardProps>(({ id, t, navigate, isRtl, currentLang, hijriOffset, isMorningCompleted, isEveningCompleted, showPersonalAwrad, showLittleMuslim }) => {
   const { progress } = useAppContext();
   const today = new Date();
   const widget = { id };
@@ -450,26 +455,9 @@ const HomeWidgetCard = React.memo<HomeWidgetCardProps>(({ id, t, navigate, isRtl
         </div>
         </div>
       );
-    case 'personal_awrad': {
-      const awrad = progress.personalAwrad || [];
-      const completed = awrad.filter(item => item.currentCount >= item.targetCount).length;
-      return (
-        <div key={widget.id} className="col-span-1 px-1 w-full">
-          <button data-testid="home-personal-awrad-card" onClick={() => navigate('/personal-awrad')} className="navigation-card w-full relative h-[84px] rounded-2xl border border-white/10 overflow-hidden bg-gradient-to-br from-rose-600 via-rose-700 to-red-950 shadow-xl shadow-rose-950/30 group text-start cursor-pointer">
-            <div className="absolute inset-0 opacity-10 mix-blend-overlay" style={{ backgroundImage: "url('/images/arabesque.png')" }} />
-            <div className="absolute -bottom-10 -right-10 w-32 h-32 rounded-full bg-rose-200/10 blur-2xl" />
-            <div className="absolute -top-10 -left-10 w-28 h-28 rounded-full bg-red-950/30 blur-xl" />
-            <div className="relative h-[84px] py-3 px-4 sm:px-6 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2"><BookmarkCheck size={16} className="text-rose-200 shrink-0" /><h3 className="font-black text-xl text-white truncate">{t('pa_title', 'أذكاري الخاصة')}</h3></div>
-                <p className="text-[10px] text-rose-100/70 font-bold truncate">{awrad.length ? t(awrad.length === 1 ? 'pa_home_progress_one' : 'pa_home_progress', '{{count}} أوراد • أُنجز {{completed}} اليوم', { count: awrad.length, completed }) : t('pa_home_empty', 'أورادك اليومية • الأدعية المختارة')}</p>
-              </div>
-              <div className="w-12 h-12 shrink-0 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 group-active:scale-95 transition-transform"><BookmarkCheck size={24} className="text-white" /></div>
-            </div>
-          </button>
-        </div>
-      );
-    }
+    case 'personal_awrad':
+    case 'little_muslim':
+      return <div className="min-w-0 col-span-1 md:col-span-2"><LearningSectionCards showPersonalAwrad={showPersonalAwrad} showLittleMuslim={showLittleMuslim} /></div>;
     case 'names_qibla':
       return (
         <div key={widget.id} className="min-w-0 col-span-1 md:col-span-2 lg:col-span-1">
