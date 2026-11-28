@@ -5,7 +5,7 @@ import { useAppContext } from '../AppContext';
 import { Reminder } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bell, X, Clock, ArrowRight, Sparkles, Sun, Moon, Sunrise, Sunset } from 'lucide-react';
-import { cn, triggerSafeNotification, triggerHaptic } from '../lib/utils';
+import { cn, triggerSafeNotification, triggerHaptic, normalizeCompleteDhikrText } from '../lib/utils';
 import { playNotificationChimeSound } from '../lib/sounds';
 import { NOTIFICATION_SOUNDS } from '../constants';
 import { INITIAL_HABITS } from '../data/habitsData';
@@ -853,7 +853,9 @@ export const PrayerNotificationManager: React.FC = () => {
   const triggerRandomDhikrNotification = (overrideText?: string) => {
     const list = settings.customRandomAdhkar || [];
     if (!list.length) return;
-    const selectedDhikr = overrideText || list[Math.floor(Math.random() * list.length)];
+    // Always the whole formula, even from a list saved with cut-short texts.
+    const selectedDhikr = normalizeCompleteDhikrText(overrideText || list[Math.floor(Math.random() * list.length)]);
+    if (!selectedDhikr) return;
 
     // Random dhikr is silent by the client's request: no sound, the card only.
 

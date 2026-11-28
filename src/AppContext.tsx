@@ -3,7 +3,7 @@ import { isObsoleteCoreStorageKey } from './utils/storage';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { opensInNativeMushaf, prefetchNativeMushaf } from './services/mushafNative';
 import { UserProgress, AppSettings, AdhkarData, Dhikr, QuranLog, BaqiyatSalihat, WorshipActivity, Bookmark, Challenge, Badge, UnifiedFavoriteItem } from './types';
-import { RANDOM_DHIKR_TEXTS, migrateRandomDhikrCatalog } from './services/randomDhikrCatalog';
+import { RANDOM_DHIKR_CATALOG_VERSION, RANDOM_DHIKR_TEXTS, migrateRandomDhikrCatalog } from './services/randomDhikrCatalog';
 import { ADHKAR_DATA as INITIAL_ADHKAR_DATA } from './constants';
 import { mushafService } from './services/mushafService';
 import { quranOfflineService } from './services/quranOfflineService';
@@ -179,6 +179,9 @@ export const OFFICIAL_DEFAULT_SETTINGS: AppSettings = {
   randomAdhkarSound: 'silent',
   randomAdhkarNotificationType: 'both',
   randomAdhkarTheme: 'emerald',
+  // Centred at the top. No screen has ever let users pick a position, so saved
+  // settings carry none and pick this up from the defaults merged on load.
+  randomAdhkarPosition: 'top-center',
   prayerNotificationsEnabled: true,
   prayerRingtone: 'default',
   morningAdhkarRingtone: 'default',
@@ -244,7 +247,7 @@ export const OFFICIAL_DEFAULT_SETTINGS: AppSettings = {
   namesOfAllahAutoPlaySpeed: 4,
   namesOfAllahFavoriteIds: [],
   customRandomAdhkar: RANDOM_DHIKR_TEXTS,
-  randomDhikrCatalogVersion: 2,
+  randomDhikrCatalogVersion: RANDOM_DHIKR_CATALOG_VERSION,
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);

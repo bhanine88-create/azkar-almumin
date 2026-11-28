@@ -4,7 +4,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAdhkarCounts } from '../context/AdhkarCountsContext';
-import { ChevronRight, RotateCcw, CheckCircle2, Edit3, Plus, Trash2, ArrowUp, ArrowDown, X, Save, Info, BookOpen, Settings2, Type, Palette, SlidersHorizontal, ChevronDown, Search, Check, Sparkles, Droplets, Building, Bell, BellRing, Sun, Sunrise, Moon, Sunset, Volume2, Milestone, Award, Heart, Scroll, Play, Pause, Clock, Timer, Hourglass, Pen, ListRestart, Share2, HardDrive, Eye, EyeOff, Filter } from 'lucide-react';
+import { ChevronRight, RotateCcw, CheckCircle2, Edit3, Plus, Trash2, ArrowUp, ArrowDown, X, Save, Info, BookOpen, Settings2, Type, Palette, SlidersHorizontal, ChevronDown, Search, Check, Sparkles, Droplets, Building, Bell, BellRing, Sun, Sunrise, Moon, Sunset, Volume2, Milestone, Award, Heart, Scroll, Play, Pause, Clock, Timer, Hourglass, Pen, ListRestart, Share2, HardDrive, Eye, EyeOff, Filter, Star } from 'lucide-react';
 import { playNotificationChimeSound } from '../lib/sounds';
 import { useAppContext } from '../AppContext';
 import { useChallengeTracker } from '../hooks/useChallengeTracker';
@@ -415,17 +415,21 @@ const DhikrCard = React.memo(({
   updateCount, 
   addPoints,
   className,
-  categoryTitle
-}: { 
-  item: Dhikr, 
-  idx: number, 
-  count: number, 
-  settings: any, 
-  theme: any, 
-  updateCount: any, 
+  categoryTitle,
+  isFavorite = false,
+  onToggleFavorite
+}: {
+  item: Dhikr,
+  idx: number,
+  count: number,
+  settings: any,
+  theme: any,
+  updateCount: any,
   addPoints: any,
   className?: string,
-  categoryTitle?: string
+  categoryTitle?: string,
+  isFavorite?: boolean,
+  onToggleFavorite?: (dhikr: Dhikr) => void
 }) => {
   const { t, isRtl } = useTranslation(settings.appLanguage);
   const [isShared, setIsShared] = useState(false);
@@ -594,8 +598,9 @@ const DhikrCard = React.memo(({
           {title && (
             <h3 className={cn(
               "font-bold drop-shadow-sm transition-all",
-              // The number and the share button float over a centred title; keep clear of both.
-              isSpecialTitle ? "text-lg text-center px-12" : "text-sm",
+              // The number (right) and the share + star buttons (left) float over a
+              // centred title; keep clear of both.
+              isSpecialTitle ? "text-lg text-center pr-12 pl-[5.75rem]" : "text-sm",
               theme.titleColor || (theme.isLight ? "text-slate-800" : "text-teal-800 dark:text-teal-400")
             )}>{title}</h3>
           )}
@@ -623,21 +628,40 @@ const DhikrCard = React.memo(({
                 ? "w-28 bg-emerald-500 text-white shadow-[0_2px_12px_rgba(16,185,129,0.4)] px-3 gap-1.5 border-2 border-emerald-400" 
                 : "w-8 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border-[2.5px] border-emerald-700 hover:border-emerald-800 dark:border-emerald-500 dark:hover:border-emerald-400 shadow-sm active:scale-[0.95] text-emerald-700 hover:text-emerald-800 dark:text-emerald-500 dark:hover:text-emerald-400"
             )}
-            title={isRtl ? "مشاركة" : "Share"}
+            title={t('share')}
+            aria-label={t('share')}
             disabled={isShared}
           >
             {isShared ? (
               <>
                 <Check size={14} strokeWidth={3} className="animate-[ping_0.3s_ease-out_reverse] shrink-0" />
-                <span className="text-[10px] font-bold animate-[fadeIn_0.3s_ease-out]">تمت المشاركة</span>
+                <span className="text-[10px] font-bold animate-[fadeIn_0.3s_ease-out]">{t('p5a_shared_done')}</span>
               </>
             ) : (
               <Share2 size={15} strokeWidth={2.5} className="shrink-0" />
             )}
           </button>
 
-          {isFinished && (
-            <CheckCircle2 size={20} className="text-teal-500 drop-shadow-sm" />
+          {/* Phase 5: the star (أعجبني) replaces the completion tick. Same
+              circle as the order-number capsule; overflow-hidden keeps the fill
+              inside the circle. Green #006A4E, deep gold #D97706 when liked. */}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(item);
+              }}
+              className={cn(
+                "w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors duration-300 cursor-pointer active:scale-95 border border-white/25 shadow-sm overflow-hidden text-white",
+                isFavorite ? "bg-[#D97706]" : "bg-[#006A4E]"
+              )}
+              title={isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}
+              aria-label={isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}
+              aria-pressed={isFavorite}
+            >
+              <Star size={15} strokeWidth={2.5} className={cn("shrink-0 transition-transform duration-300", isFavorite ? "fill-white scale-110" : "scale-100")} />
+            </button>
           )}
         </div>
       </div>
@@ -730,8 +754,27 @@ export const Adhkar: React.FC = () => {
   const { category } = useParams<{ category?: string }>();
   const { navigate, goBack } = useSmartNavigation();
   const location = useLocation();
-  const { adhkarData, addPoints, markCategoryCompleted, addDhikr, updateDhikr, deleteDhikr, reorderDhikr, resetCategory, settings, updateSettings } = useAppContext();
+  const { adhkarData, addPoints, markCategoryCompleted, addDhikr, updateDhikr, deleteDhikr, reorderDhikr, resetCategory, settings, updateSettings, toggleDhikrFavorite } = useAppContext();
   const { counts, updateCount, resetCounts } = useAdhkarCounts();
+
+  // The star on each card saves the dhikr into the «أذكاري المفضلة» category
+  // (the same list the Adhkar hub's favourites card opens). Matching mirrors
+  // toggleDhikrFavorite: same id, a fv_<id>_<time> copy, or the same text.
+  const favoriteLookup = React.useMemo(() => {
+    const ids = new Set<string>();
+    const texts = new Set<string>();
+    for (const fav of adhkarData?.find(c => c.category === 'favorites')?.items || []) {
+      if (fav.id) {
+        ids.add(fav.id);
+        const original = /^fv_(.+)_\d+$/.exec(fav.id);
+        if (original) ids.add(original[1]);
+      }
+      if (fav.text) texts.add(fav.text.trim());
+    }
+    return { ids, texts };
+  }, [adhkarData]);
+  const isDhikrFavorite = (item: Dhikr) =>
+    favoriteLookup.ids.has(item.id) || Boolean(item.text && favoriteLookup.texts.has(item.text.trim()));
   const { updateChallengeProgress, updateSpecificChallenge } = useChallengeTracker();
   const { t, isRtl } = useTranslation(settings.appLanguage);
 
@@ -2782,6 +2825,8 @@ const [toolsMenuPosition, setToolsMenuPosition] = useState({ top: 0, left: 0, wi
                       addPoints={addPoints}
                       className="h-full flex-1"
                       categoryTitle={currentCategory?.title}
+                      isFavorite={isDhikrFavorite(item)}
+                      onToggleFavorite={toggleDhikrFavorite}
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -2930,6 +2975,8 @@ const [toolsMenuPosition, setToolsMenuPosition] = useState({ top: 0, left: 0, wi
                 updateCount={handleUpdateCountWithTimer}
                 addPoints={addPoints}
                 categoryTitle={currentCategory?.title}
+                isFavorite={isDhikrFavorite(item)}
+                onToggleFavorite={toggleDhikrFavorite}
               />
             );
           })

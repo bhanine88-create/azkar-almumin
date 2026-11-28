@@ -17,7 +17,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -32,7 +31,8 @@ import androidx.core.app.NotificationManagerCompat;
 import org.json.JSONObject;
 
 /**
- * Shows one random dhikr for ten seconds, silently.
+ * Shows one random dhikr silently, for 11 to 24 seconds by its length
+ * ({@link #visibleMs}, the same rule as randomDhikrDisplayMs in the web app).
  *
  * With "display over other apps" allowed it is the app's own card, drawn over
  * whatever is on screen; otherwise (or on the lock screen) a silent heads-up
@@ -44,23 +44,44 @@ final class RandomDhikrPopup {
     static final String CHANNEL_ID = "random_dhikr_popup";
     /** Replaced by CHANNEL_ID: it had a sound, and a channel's sound cannot be changed. */
     static final String OLD_CHANNEL_ID = "random_dhikr_channel";
-    static final long VISIBLE_MS = 10000;
+    static final long MIN_VISIBLE_MS = 11_000;
+    static final long MAX_VISIBLE_MS = 24_000;
     private static final long FADE_MS = 250;
     private static final int NOTIFICATION_ID = 7301;
     private static final String DEFAULT_TITLE = "لا تنسى ذكر الله";
+    private static final String DEFAULT_POSITION = "top-center";
+    /** Styles from web bundles that send a deliberate position carry this. */
+    private static final int POSITION_LAYOUT_VERSION = 2;
 
     private RandomDhikrPopup() {}
+
+    /** Time to read the whole text: 0.2 s per character, 11 s to 24 s. */
+    static long visibleMs(String text) {
+        long byLength = (text == null ? 0 : text.length()) * 200L;
+        return Math.max(MIN_VISIBLE_MS, Math.min(MAX_VISIBLE_MS, byLength));
+    }
+
+    /**
+     * Where the card goes. Styles saved by earlier bundles always sent
+     * "top-left" as an implicit fallback (no screen ever let users choose), so
+     * those show top-centre until the app re-sends its style.
+     */
+    static String position(JSONObject style) {
+        if (style.optInt("layoutVersion", 0) < POSITION_LAYOUT_VERSION) return DEFAULT_POSITION;
+        String position = style.optString("position", DEFAULT_POSITION);
+        return position.isEmpty() ? DEFAULT_POSITION : position;
+    }
 
     static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         manager.deleteNotificationChannel(OLD_CHANNEL_ID);
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return;
         // HIGH importance is what lets it pop up on screen; no sound, no vibration.
+        // Re-creating an existing channel only refreshes its name and description.
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID, "الذكر العشوائي / Random Dhikr", NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("بطاقة ذكر صامتة تظهر 10 ثوانٍ ثم تختفي");
+        channel.setDescription("بطاقة ذكر صامتة تظهر بضع ثوانٍ ثم تختفي");
         channel.setSound(null, null);
         channel.enableVibration(false);
         channel.enableLights(false);
@@ -97,7 +118,7 @@ final class RandomDhikrPopup {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
         params.setTitle("RandomDhikrCard");
-        placeCard(context, params, style.optString("position", "top-left"));
+        placeCard(context, params, position(style));
         try {
             windows.addView(card, params);
         } catch (RuntimeException e) {
@@ -126,7 +147,7 @@ final class RandomDhikrPopup {
         card.setAlpha(0f);
         card.setTranslationY(-dp(context, 12));
         card.animate().alpha(1f).translationY(0f).setDuration(FADE_MS).start();
-        handler.postDelayed(remove, VISIBLE_MS);
+        handler.postDelayed(remove, visibleMs(text));
         return true;
     }
 
@@ -137,8 +158,9 @@ final class RandomDhikrPopup {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(context, 18), dp(context, 12), dp(context, 18), dp(context, 14));
-        card.setMinimumWidth(dp(context, 190));
+        // Compact, and only as wide as the text needs (the window wraps it).
+        card.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 12));
+        card.setMinimumWidth(dp(context, 180));
         card.setElevation(dp(context, 10));
         card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
@@ -155,6 +177,8 @@ final class RandomDhikrPopup {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
+        // Clear of the close button on the card's corner.
+        title.setPadding(dp(context, 18), 0, dp(context, 18), 0);
         card.addView(title);
 
         View line = new View(context);
@@ -169,13 +193,20 @@ final class RandomDhikrPopup {
         TextView body = new TextView(context);
         body.setText(text);
         body.setTextColor(color(style, "textColor", "#FFFFFF"));
-        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        // Never cut: as many lines as the dhikr needs, the card growing in
+        // height; long duas step the size down gently (as in Layout.tsx).
+        int length = text == null ? 0 : text.length();
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, length > 120 ? 14 : length > 70 ? 15 : 16);
         body.setTypeface(Typeface.DEFAULT_BOLD);
         body.setGravity(Gravity.CENTER);
-        body.setMaxWidth(dp(context, 260));
-        body.setMaxLines(4);
-        body.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(body);
+        body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
+        body.setSingleLine(false);
+        body.setMaxLines(Integer.MAX_VALUE);
+        body.setEllipsize(null);
+        body.setLineSpacing(0f, 1.15f);
+        body.setMaxWidth(maxCardTextWidth(context));
+        card.addView(body, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         cardParams.setMargins(dp(context, 5), dp(context, 5), 0, 0);
@@ -226,13 +257,13 @@ final class RandomDhikrPopup {
         params.y = top;
         switch (position) {
             case "top-right": params.gravity = Gravity.TOP | Gravity.RIGHT; break;
-            case "top-center": params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; params.x = 0; break;
             case "bottom-left": params.gravity = Gravity.BOTTOM | Gravity.LEFT; params.y = bottom; break;
             case "bottom-right": params.gravity = Gravity.BOTTOM | Gravity.RIGHT; params.y = bottom; break;
             case "bottom-center": params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; params.x = 0; params.y = bottom; break;
             case "center": params.gravity = Gravity.CENTER; params.x = 0; params.y = 0; break;
-            case "top-left":
-            default: params.gravity = Gravity.TOP | Gravity.LEFT; break;
+            case "top-left": params.gravity = Gravity.TOP | Gravity.LEFT; break;
+            case "top-center":
+            default: params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; params.x = 0; break;
         }
     }
 
@@ -249,7 +280,7 @@ final class RandomDhikrPopup {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setSilent(true)
             .setAutoCancel(true)
-            .setTimeoutAfter(VISIBLE_MS);
+            .setTimeoutAfter(visibleMs(text));
         if (launch != null) {
             builder.setContentIntent(PendingIntent.getActivity(context, NOTIFICATION_ID, launch,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -267,6 +298,13 @@ final class RandomDhikrPopup {
         } catch (IllegalArgumentException e) {
             return Color.parseColor(fallback);
         }
+    }
+
+    /** The card is at most 330dp wide, and 20dp clear of each screen edge. */
+    private static int maxCardTextWidth(Context context) {
+        int screen = context.getResources().getDisplayMetrics().widthPixels;
+        int card = Math.min(dp(context, 330), screen - dp(context, 40));
+        return Math.max(dp(context, 150), card - dp(context, 32)); // padding + border
     }
 
     private static int statusBarHeight(Context context) {

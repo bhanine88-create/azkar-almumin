@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Calendar, Sunrise, Moon, CheckCircle2 } from 'lucide-react';
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
@@ -7,11 +7,68 @@ import { useSmartNavigation } from '../lib/navigation';
 import { useSmartHeroUpdate } from './smart-hero-update/useSmartHeroUpdate';
 import { TouchRippleOverlay, SmartTopHeaderStrip, SmartInteractiveTicker } from './smart-hero-update/SmartHeroOverlayAndTicker';
 
+/**
+ * Keeps the two dates on one line: when their natural width is larger than the
+ * capsule, the row's font shrinks (down to 72%) through the --date-scale CSS
+ * variable. Written straight to the element so measuring never re-renders the
+ * Home card.
+ */
+function useFitDateRow(contentKey: string) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const content = contentRef.current;
+    if (!row || !content) return;
+    let frame = 0;
+    const icon = content.querySelector<SVGElement>('[data-date-icon]');
+    const fit = () => {
+      row.style.setProperty('--date-scale', '1');
+      const available = row.clientWidth;
+      const needed = content.scrollWidth;
+      // Every size in the row is in em, so the width scales linearly; the
+      // extra 1% absorbs sub-pixel rounding.
+      const ideal = needed > 0 ? Math.floor((available / needed) * 100) / 100 - 0.01 : 1;
+      row.style.setProperty('--date-scale', String(Math.min(1, Math.max(0.72, ideal))));
+      return ideal >= 0.72;
+    };
+    const measure = () => {
+      if (icon) icon.style.display = '';
+      // Very long month names on the narrowest phones (Russian at 320 px):
+      // drop the calendar icon before the text would have to get any smaller.
+      if (!fit() && icon) {
+        icon.style.display = 'none';
+        fit();
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    let alive = true;
+    document.fonts?.ready.then(() => { if (alive) schedule(); }).catch(() => undefined);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+    observer?.observe(row);
+    if (!observer) window.addEventListener('resize', schedule);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', schedule);
+    };
+  }, [contentKey]);
+  return { rowRef, contentRef };
+}
+
 export const HomeIdentityCard = React.memo(function HomeIdentityCard() {
   const { settings, isCategoryCompleted } = useAppContext();
   const { t, currentLang, isRtl } = useTranslation(settings.appLanguage);
   const { navigate } = useSmartNavigation();
   const { now, dayPhase, theme, prayerInfo, metrics, smartReminder, currentAyah, activeMode, cycleMode, ripples, cardRef, handleCardPointerDown } = useSmartHeroUpdate();
+  const hijriDate = getHijriDate(now, settings.hijriOffset, currentLang);
+  const gregorianDate = getGregorianDate(now, currentLang);
+  const { rowRef: dateRowRef, contentRef: dateContentRef } = useFitDateRow(`${hijriDate}|${gregorianDate}`);
   return (<>
       {/* User ID Card (البطاقة التعريفية) */}
       <div className="px-1">
@@ -53,16 +110,17 @@ export const HomeIdentityCard = React.memo(function HomeIdentityCard() {
                 // through to blur. It rendered nothing and still forced the
                 // WebView to read back and blur the backdrop on every frame the
                 // home screen scrolled.
-                // flex-wrap: at larger system font sizes the two dates no longer
-                // fit side by side. Without it each date wrapped mid-string —
-                // "هـ" alone on its own line — and the divider drifted off
-                // centre. Now each date stays on one line (whitespace-nowrap
-                // below) and the pair stacks when it must.
-                "navigation-card flex flex-wrap gap-x-5 gap-y-1.5 items-center justify-between rounded-2xl px-3.5 py-1.5 tracking-tight",
+                // Phase 5: one compact row — Hijri · Gregorian side by side with a
+                // thin divider, never wrapping. The colours are unchanged. When
+                // the pair is wider than the capsule (long month names, narrow
+                // phones, large system font) the row's font scales down instead
+                // of wrapping; see useFitDateRow.
+                "navigation-card flex items-center justify-center rounded-xl px-2.5 py-1 min-h-[30px]",
                 "border relative overflow-hidden shadow-[inset_0_1.5px_6px_rgba(255,255,255,0.4)]",
                 "cursor-pointer hover:opacity-95 active:scale-[0.98] transition-all select-none",
                 "bg-gradient-to-br", theme.capsuleBg
               )}
+              aria-label={`${t('hijri_date_title')}: ${hijriDate} — ${t('gregorian_title')}: ${gregorianDate}`}
             >
               {/* Light Reflection */}
               <div className="absolute top-0 left-0 w-full h-1/3 bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
@@ -70,27 +128,16 @@ export const HomeIdentityCard = React.memo(function HomeIdentityCard() {
               {/* Vibrant Glow Effect */}
               <div className="absolute inset-0 bg-gradient-to-br from-green-300/50 to-transparent pointer-events-none opacity-90 mix-blend-overlay" />
 
-              <div className="flex flex-col text-start relative z-10">
-                <span className="text-[17px] font-black tracking-tight leading-none drop-shadow-md mb-0.5 text-white whitespace-nowrap">{getHijriDate(now, settings.hijriOffset, currentLang)}</span>
-                <div className="flex items-center gap-1.5 opacity-90">
-                  <div className="w-1 h-1 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,1)]" />
-                  <span className="text-[10px] font-bold text-white/90 uppercase tracking-widest drop-shadow-sm">{t('hijri_date_title')}</span>
-                </div>
-              </div>
-
-              {/*
-                No divider element between the two dates. As a third flex item it
-                had nowhere sensible to go once the dates wrapped onto two rows at
-                larger font sizes: justify-between parked it alone at the far edge
-                of the first row as a stray vertical line. The gap-x on the
-                container keeps the dates apart when they share a row.
-              */}
-
-              <div className="flex flex-col items-end relative z-10">
-                <span className="text-[15px] font-black text-white leading-none tracking-tight mb-0.5 drop-shadow-md whitespace-nowrap">{getGregorianDate(now, currentLang)}</span>
-                <div className="flex items-center gap-1 text-white/90 opacity-90">
-                  <Calendar size={11} className="stroke-[3] drop-shadow-sm" />
-                  <span className="text-[9px] font-black uppercase tracking-widest drop-shadow-sm">{t('gregorian_title')}</span>
+              <div ref={dateRowRef} className="relative z-10 flex min-w-0 w-full items-center justify-center overflow-hidden">
+                <div
+                  ref={dateContentRef}
+                  className="inline-flex items-center gap-[0.5em] whitespace-nowrap leading-none text-white drop-shadow-md"
+                  style={{ fontSize: 'calc(14px * var(--date-scale, 1))' }}
+                >
+                  <Calendar data-date-icon="" className="shrink-0 stroke-[2.75] opacity-90" style={{ width: '1em', height: '1em' }} aria-hidden="true" />
+                  <bdi className="font-black tracking-tight" title={t('hijri_date_title')}>{hijriDate}</bdi>
+                  <span className="shrink-0 w-px h-[1.05em] rounded-full bg-white/45" aria-hidden="true" />
+                  <bdi className="font-bold tracking-tight text-white/90" title={t('gregorian_title')}>{gregorianDate}</bdi>
                 </div>
               </div>
             </div>

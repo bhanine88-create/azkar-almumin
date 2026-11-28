@@ -1,5 +1,6 @@
 import { BackButton } from './ui/BackButton';
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronRight, 
@@ -37,7 +38,59 @@ import { useTranslation } from '../i18n';
 import { toPng } from 'html-to-image';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
 import { useProgressiveList } from '../lib/useProgressiveList';
+import { useAndroidBackClose } from '../hooks/useAndroidBackClose';
 
+
+interface ActionToolbarStyle {
+  actionToolbar: string;
+  actionFavActive: string;
+  actionFavBtn: string;
+  actionCopyBtn: string;
+  actionShareBtn: string;
+  actionDownloadBtn: string;
+}
+
+// Favourite / copy / share / download bar of the daily card and every saying card. Each
+// button has its own high-contrast colour per theme (see the action* keys in themeStyles).
+const SayingActionToolbar: React.FC<{
+  style: ActionToolbarStyle;
+  t: (key: string, fallback?: string) => string;
+  isFav: boolean;
+  isDownloading: boolean;
+  iconSize: number;
+  large?: boolean;
+  onToggleFavorite: () => void;
+  onCopy: () => void;
+  onShare: () => void;
+  onDownload: () => void;
+}> = ({ style, t, isFav, isDownloading, iconSize, large, onToggleFavorite, onCopy, onShare, onDownload }) => {
+  const favLabel = isFav ? t('remove_from_favorites', 'إزالة من المفضلة') : t('add_to_favorites', 'إضافة للمفضلة');
+  const button = 'p-2.5 rounded-xl transition-all duration-300 active:scale-90 cursor-pointer';
+  return (
+    <div
+      className={cn('flex items-center gap-1.5 border', large ? 'p-2 rounded-[1.4rem]' : 'p-1.5 rounded-2xl', style.actionToolbar)}
+      data-html2canvas-ignore
+    >
+      <button type="button" onClick={onToggleFavorite} title={favLabel} aria-label={favLabel} aria-pressed={isFav}
+        className={cn(button, isFav ? style.actionFavActive : style.actionFavBtn)}>
+        <Heart size={iconSize} fill={isFav ? 'currentColor' : 'none'} />
+      </button>
+      <button type="button" onClick={onCopy} title={t('copy', 'نسخ')} aria-label={t('copy', 'نسخ')}
+        className={cn(button, style.actionCopyBtn)}>
+        <Copy size={iconSize} />
+      </button>
+      <button type="button" onClick={onShare} title={t('share', 'مشاركة')} aria-label={t('share', 'مشاركة')}
+        className={cn(button, style.actionShareBtn)}>
+        <Share2 size={iconSize} />
+      </button>
+      <button type="button" onClick={onDownload} title={t('download_image', 'تحميل الصورة')} aria-label={t('download_image', 'تحميل الصورة')}
+        className={cn(button, style.actionDownloadBtn, isDownloading && 'opacity-50 cursor-not-allowed')}
+        disabled={isDownloading}>
+        {isDownloading ? <Loader2 size={iconSize} className="animate-spin" /> : <Download size={iconSize} />}
+      </button>
+    </div>
+  );
+};
 
 export const ScholarSayings: React.FC = () => {
   const { navigate } = useSmartNavigation();
@@ -49,6 +102,7 @@ export const ScholarSayings: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ScholarSaying['category'] | 'favorites'>('sages');
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettings, setShowSettings] = useState(false);
+  useAndroidBackClose(showSettings, () => setShowSettings(false));
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'info'>('success');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -96,6 +150,12 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-2xl border-b border-slate-200/50 dark:border-white/5 shadow-sm",
       activeTabBadge: "bg-black/10 dark:bg-white/10 text-slate-900 dark:text-white font-semibold",
       inactiveTabBadge: "bg-slate-200/50 dark:bg-white/5 text-slate-500",
+      actionToolbar: "bg-slate-100/90 dark:bg-white/10 backdrop-blur-md border-slate-200/70 dark:border-white/15 shadow-md",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20",
+      actionCopyBtn: "text-indigo-600 dark:text-sky-400 bg-indigo-500/10 dark:bg-sky-500/15 hover:bg-indigo-500/20 dark:hover:bg-sky-500/25",
+      actionShareBtn: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 dark:bg-emerald-500/15 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/25",
+      actionDownloadBtn: "text-amber-600 dark:text-amber-400 bg-amber-500/10 dark:bg-amber-500/15 hover:bg-amber-500/20 dark:hover:bg-amber-500/25",
     },
     cream: {
       container: "bg-[#FDFBF7] text-[#4A3C31]",
@@ -117,6 +177,12 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-[#FDFBF7]/90 backdrop-blur-2xl border-b border-[#E6D5C3]/50 shadow-sm",
       activeTabBadge: "bg-[#8C6D53]/15 text-[#8C6D53] font-semibold",
       inactiveTabBadge: "bg-[#E6D5C3]/30 text-[#735D4C]",
+      actionToolbar: "bg-[#EFE6D8]/90 backdrop-blur-md border-[#D8C5B0] shadow-md",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-600 bg-rose-500/10 hover:bg-rose-500/20",
+      actionCopyBtn: "text-indigo-700 bg-indigo-500/10 hover:bg-indigo-500/20",
+      actionShareBtn: "text-emerald-700 bg-emerald-500/10 hover:bg-emerald-500/20",
+      actionDownloadBtn: "text-amber-700 bg-amber-500/10 hover:bg-amber-500/20",
     },
     emerald: {
       container: "bg-[#061510] text-[#D1E7DD]",
@@ -138,6 +204,12 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-[#061510]/90 backdrop-blur-2xl border-b border-emerald-900/30 shadow-sm",
       activeTabBadge: "bg-emerald-500/20 text-emerald-200 font-semibold",
       inactiveTabBadge: "bg-emerald-950/40 text-emerald-400/60",
+      actionToolbar: "bg-emerald-950/85 backdrop-blur-md border-emerald-500/35 shadow-lg shadow-black/30",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-300 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/25",
+      actionCopyBtn: "text-sky-300 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25",
+      actionShareBtn: "text-emerald-300 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/25",
+      actionDownloadBtn: "text-amber-300 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25",
     },
     midnight: {
       container: "bg-[#040814] text-[#D5DEEF]",
@@ -159,6 +231,12 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-[#040814]/90 backdrop-blur-2xl border-b border-indigo-900/30 shadow-sm",
       activeTabBadge: "bg-indigo-500/20 text-indigo-200 font-semibold",
       inactiveTabBadge: "bg-indigo-950/40 text-indigo-400/60",
+      actionToolbar: "bg-[#0d1533]/90 backdrop-blur-md border-indigo-400/35 shadow-lg shadow-black/40",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-300 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/25",
+      actionCopyBtn: "text-sky-300 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25",
+      actionShareBtn: "text-emerald-300 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/25",
+      actionDownloadBtn: "text-amber-300 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25",
     },
     lavender: {
       container: "bg-[#F7F5FA] text-[#4A3D5B]",
@@ -180,6 +258,12 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-[#F7F5FA]/90 backdrop-blur-2xl border-b border-[#E1D8EB]/60 shadow-sm",
       activeTabBadge: "bg-[#7E5E9E]/15 text-[#7E5E9E] font-semibold",
       inactiveTabBadge: "bg-[#E1D8EB]/40 text-[#615175]",
+      actionToolbar: "bg-[#EAE2F3]/90 backdrop-blur-md border-[#CFC0E2] shadow-md",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-600 bg-rose-500/10 hover:bg-rose-500/20",
+      actionCopyBtn: "text-indigo-700 bg-indigo-500/10 hover:bg-indigo-500/20",
+      actionShareBtn: "text-emerald-700 bg-emerald-500/10 hover:bg-emerald-500/20",
+      actionDownloadBtn: "text-amber-700 bg-amber-500/10 hover:bg-amber-500/20",
     },
     charcoal: {
       container: "bg-[#0A0A0A] text-[#E0E0E0]",
@@ -201,10 +285,58 @@ export const ScholarSayings: React.FC = () => {
       settingsPanel: "bg-[#0A0A0A]/90 backdrop-blur-2xl border-b border-[#262626] shadow-sm",
       activeTabBadge: "bg-[#262626] text-[#E0E0E0] font-semibold",
       inactiveTabBadge: "bg-[#171717] text-[#737373]",
+      actionToolbar: "bg-[#1c1c1c]/90 backdrop-blur-md border-zinc-700/70 shadow-lg shadow-black/40",
+      actionFavActive: "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105",
+      actionFavBtn: "text-rose-300 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/25",
+      actionCopyBtn: "text-sky-300 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25",
+      actionShareBtn: "text-emerald-300 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/25",
+      actionDownloadBtn: "text-amber-300 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25",
     }
   };
 
   const currentStyle = themeStyles[theme];
+
+  // Switching tabs starts the new list from the page top, instantly. The page scrolls
+  // inside the layout's <main>; window and topRef are covered too.
+  const scrollToPageTop = useCallback(() => {
+    const instant = 'instant' as ScrollBehavior;
+    const mainEl = topRef.current?.closest('main') || document.querySelector('main');
+    if (mainEl) {
+      mainEl.scrollTo({ top: 0, left: 0, behavior: instant });
+      mainEl.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: instant });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    topRef.current?.scrollIntoView({ behavior: instant, block: 'start' });
+  }, []);
+
+  const isFirstTabRender = useRef(true);
+  useEffect(() => {
+    if (isFirstTabRender.current) {
+      isFirstTabRender.current = false;
+      return;
+    }
+    scrollToPageTop();
+    // Confirm after the new cards have rendered.
+    const rafId = requestAnimationFrame(scrollToPageTop);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab, scrollToPageTop]);
+
+  const handleTabChange = (tabId: ScholarSaying['category'] | 'favorites') => {
+    scrollToPageTop();
+    setActiveTab(tabId);
+  };
+
+  // The settings modal closes on Escape.
+  useEffect(() => {
+    if (!showSettings) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSettings(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSettings]);
 
   // Show a toast message with auto-fade
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
@@ -448,14 +580,15 @@ export const ScholarSayings: React.FC = () => {
         style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, currentColor 2px, transparent 0)', backgroundSize: '32px 32px' }} 
       />
 
-      {/* Dynamic Floating Toast Notification */}
+      {/* Dynamic Floating Toast Notification: portalled so it shows above the settings modal */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {toastMessage && (
           <motion.div
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900/90 dark:bg-white/90 backdrop-blur-xl text-white dark:text-slate-900 text-xs font-black rounded-full shadow-2xl border border-white/10 dark:border-black/10"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] flex items-center gap-2 px-4 py-3 bg-slate-900/90 dark:bg-white/90 backdrop-blur-xl text-white dark:text-slate-900 text-xs font-black rounded-full shadow-2xl border border-white/10 dark:border-black/10"
           >
             {toastType === 'success' ? (
               <CheckCircle2 size={16} className="text-emerald-400 dark:text-emerald-600 animate-pulse" />
@@ -465,7 +598,9 @@ export const ScholarSayings: React.FC = () => {
             <span>{toastMessage}</span>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body
+      )}
 
       {/* Decorative Top Background (only visible when in standard light/dark system mode) */}
       {theme === 'system' && (
@@ -528,7 +663,7 @@ export const ScholarSayings: React.FC = () => {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => handleTabChange(tab.id)}
                   className={cn(
                     "relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-xl transition-all duration-300 outline-none snap-center group active:scale-95 border cursor-pointer",
                     isActive 
@@ -569,31 +704,58 @@ export const ScholarSayings: React.FC = () => {
         </div>
       </div>
 
-      {/* Expandable Typography & Visual Theme Setting Panel */}
-      <AnimatePresence>
-        {showSettings && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className={cn("overflow-hidden backdrop-blur-md transition-colors duration-500", currentStyle.settingsPanel)}
-          >
-            <div className="p-4 sm:px-6 space-y-4 max-w-[1200px] mx-auto relative">
-              <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
-                <span className="text-sm font-black opacity-80 flex items-center gap-2">
-                  <SlidersHorizontal size={16} />
+      {/* Typography & theme settings: a fixed modal portalled over the page. It stays centred
+          while the page scrolls; the backdrop, the close button and Escape all close it. */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showSettings && (
+            <div
+              className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5"
+              dir={isRtl ? 'rtl' : 'ltr'}
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('u2_ss_settings_heading', 'إعدادات المظهر والقراءة')}
+            >
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setShowSettings(false)}
+                className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                transition={{ duration: 0.22 }}
+                className={cn(
+                  "relative z-10 w-full max-w-3xl max-h-[85dvh] overflow-y-auto overscroll-contain rounded-3xl border shadow-2xl backdrop-blur-2xl transition-colors duration-500",
+                  isRtl ? "text-right" : "text-left",
+                  theme === 'system' && "bg-white/95 dark:bg-[#111115]/95 text-slate-900 dark:text-slate-100 border-slate-200/80 dark:border-white/10",
+                  theme === 'cream' && "bg-[#FDFBF7]/95 text-[#4A3C31] border-[#E6D5C3]",
+                  theme === 'emerald' && "bg-[#061c15]/95 text-[#D1E7DD] border-emerald-800/60",
+                  theme === 'midnight' && "bg-[#070d1f]/95 text-[#D5DEEF] border-indigo-800/60",
+                  theme === 'lavender' && "bg-[#F7F5FA]/95 text-[#4A3D5B] border-[#D8CCE6]",
+                  theme === 'charcoal' && "bg-[#121212]/95 text-[#E0E0E0] border-[#2e2e2e]"
+                )}
+              >
+            <div className="p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-black/10 dark:border-white/10 sticky top-0 bg-inherit z-10">
+                <span className="text-sm sm:text-base font-black flex items-center gap-2">
+                  <SlidersHorizontal size={17} />
                   {t('u2_ss_settings_heading', 'إعدادات المظهر والقراءة')}
                 </span>
                 <button
                   onClick={() => setShowSettings(false)}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500 text-white hover:bg-rose-600 transition-all active:scale-95 shadow-sm"
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500 text-white hover:bg-rose-600 transition-all active:scale-95 shadow-sm cursor-pointer"
                   title={t('u2_ss_close_settings', 'إغلاق الإعدادات')}
                 >
                   <span className="text-xs font-bold">{t('close', 'إغلاق')}</span>
                   <X size={16} />
                 </button>
               </div>
-              
+
               {/* Row 1: Font Selection and Font Size */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Font Family Choose */}
@@ -622,10 +784,10 @@ export const ScholarSayings: React.FC = () => {
                         key={font.id}
                         onClick={() => changeFontFamily(font.id as any)}
                         className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-bold transition-all border",
+                          "px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer",
                           fontFamily === font.id 
                             ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-transparent shadow-md scale-105" 
-                            : "bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-black/5 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-slate-700"
+                            : "bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-slate-700"
                         )}
                         style={{ fontFamily: getFontFamilyStyle(font.id) }}
                       >
@@ -651,10 +813,10 @@ export const ScholarSayings: React.FC = () => {
                         key={sz.id}
                         onClick={() => changeFontSize(sz.id as any)}
                         className={cn(
-                          "flex-1 py-1.5 rounded-xl text-xs font-black transition-all border",
+                          "flex-1 py-1.5 rounded-xl text-xs font-black transition-all border cursor-pointer",
                           fontSize === sz.id 
                             ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-transparent shadow-md scale-105" 
-                            : "bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-black/5 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-slate-700"
+                            : "bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-slate-700"
                         )}
                         title={sz.title}
                       >
@@ -666,7 +828,7 @@ export const ScholarSayings: React.FC = () => {
               </div>
 
               {/* Row 2: Premium Color Theme Selection */}
-              <div className="space-y-2 pt-2 border-t border-black/5 dark:border-white/5">
+              <div className="space-y-2 pt-3 border-t border-black/10 dark:border-white/10">
                 <span className="text-xs font-black opacity-60 block">
                   {t('sayings_theme')}
                 </span>
@@ -683,10 +845,10 @@ export const ScholarSayings: React.FC = () => {
                       key={tItem.id}
                       onClick={() => changeTheme(tItem.id as any)}
                       className={cn(
-                        "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border",
+                        "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer",
                         theme === tItem.id 
-                          ? "ring-2 ring-amber-500 dark:ring-amber-400 bg-white dark:bg-slate-800 border-transparent scale-105 shadow-md" 
-                          : "bg-white/50 dark:bg-slate-800/30 text-slate-700 dark:text-slate-300 border-black/5 dark:border-white/5 hover:scale-[1.02]"
+                          ? "ring-2 ring-amber-500 dark:ring-amber-400 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-transparent scale-105 shadow-md" 
+                          : "bg-white/60 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:scale-[1.02]"
                       )}
                     >
                       <span className={cn("w-3.5 h-3.5 rounded-full shrink-0 shadow-inner", tItem.colorDot)} />
@@ -696,9 +858,12 @@ export const ScholarSayings: React.FC = () => {
                 </div>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       <div className="relative z-10 w-full max-w-[2400px] mx-auto px-3 sm:px-6 py-6 space-y-6">
 
@@ -770,45 +935,18 @@ export const ScholarSayings: React.FC = () => {
                   
                   <div className="flex items-center gap-2.5 self-end sm:self-auto" data-html2canvas-ignore>
                     {/* Floating Fast Toolbar */}
-                    <div className="flex items-center gap-1.5 p-2 rounded-[1.4rem] bg-white/30 dark:bg-black/30 backdrop-blur-md border border-black/5 dark:border-white/10 shadow-lg">
-                      <button
-                        onClick={() => toggleFavorite(dailyQuote.id)}
-                        className={cn(
-                          "p-2.5 rounded-xl transition-all duration-300 active:scale-90",
-                          favorites.includes(dailyQuote.id)
-                            ? "bg-rose-500 text-white shadow-md shadow-rose-500/30 scale-105"
-                            : "hover:bg-white/50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400"
-                        )}
-                      >
-                        <Heart size={18} fill={favorites.includes(dailyQuote.id) ? "currentColor" : "none"} />
-                      </button>
-                      <button
-                        onClick={() => handleCopy(dailyQuote)}
-                        className="p-2.5 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400 transition-all duration-300 active:scale-90"
-                      >
-                        <Copy size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleShare(dailyQuote)}
-                        className="p-2.5 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400 transition-all duration-300 active:scale-90"
-                      >
-                        <Share2 size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleDownload('daily-saying-card-export', `daily-saying-${dailyQuote.id}`)}
-                        className={cn(
-                          "p-2.5 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400 transition-all duration-300 active:scale-90",
-                          downloadingId === 'daily-saying-card-export' ? "opacity-50" : ""
-                        )}
-                        disabled={downloadingId === 'daily-saying-card-export'}
-                      >
-                        {downloadingId === 'daily-saying-card-export' ? (
-                          <Loader2 size={18} className="animate-spin text-amber-500" />
-                        ) : (
-                          <Download size={18} />
-                        )}
-                      </button>
-                    </div>
+                    <SayingActionToolbar
+                      style={currentStyle}
+                      t={t}
+                      isFav={favorites.includes(dailyQuote.id)}
+                      isDownloading={downloadingId === 'daily-saying-card-export'}
+                      iconSize={18}
+                      large
+                      onToggleFavorite={() => toggleFavorite(dailyQuote.id)}
+                      onCopy={() => handleCopy(dailyQuote)}
+                      onShare={() => handleShare(dailyQuote)}
+                      onDownload={() => handleDownload('daily-saying-card-export', `daily-saying-${dailyQuote.id}`)}
+                    />
                   </div>
                 </div>
 
@@ -944,53 +1082,17 @@ export const ScholarSayings: React.FC = () => {
                             </div>
 
                             {/* Floating Fast Toolbar */}
-                            <div 
-                              className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 shadow-sm"
-                              data-html2canvas-ignore
-                            >
-                              {/* Favorite toggle */}
-                              <button
-                                onClick={() => toggleFavorite(saying.id)}
-                                className={cn(
-                                  "p-2.5 rounded-xl transition-all duration-300 active:scale-90",
-                                  isFav
-                                    ? "text-rose-500 bg-rose-50 dark:bg-rose-500/10 scale-105"
-                                    : "text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                                )}
-                              >
-                                <Heart size={16} fill={isFav ? "currentColor" : "none"} />
-                              </button>
-
-                              {/* Copy & Share Action Pack */}
-                              <button
-                                onClick={() => handleCopy(saying)}
-                                className="p-2.5 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-all duration-300"
-                              >
-                                <Copy size={16} />
-                              </button>
-
-                              <button
-                                onClick={() => handleShare(saying)}
-                                className="p-2.5 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-all duration-300"
-                              >
-                                <Share2 size={16} />
-                              </button>
-
-                              <button
-                                onClick={() => handleDownload(`saying-card-export-${saying.id}`, `saying-${saying.id}`)}
-                                className={cn(
-                                  "p-2.5 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-all duration-300",
-                                  isDownloading ? "opacity-50" : ""
-                                )}
-                                disabled={isDownloading}
-                              >
-                                {isDownloading ? (
-                                  <Loader2 size={16} className="animate-spin text-amber-500" />
-                                ) : (
-                                  <Download size={16} />
-                                )}
-                              </button>
-                            </div>
+                            <SayingActionToolbar
+                              style={currentStyle}
+                              t={t}
+                              isFav={isFav}
+                              isDownloading={isDownloading}
+                              iconSize={16}
+                              onToggleFavorite={() => toggleFavorite(saying.id)}
+                              onCopy={() => handleCopy(saying)}
+                              onShare={() => handleShare(saying)}
+                              onDownload={() => handleDownload(`saying-card-export-${saying.id}`, `saying-${saying.id}`)}
+                            />
                           </div>
                         </div>
 

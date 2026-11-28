@@ -4,27 +4,20 @@ import { getStoriesPreferences, saveStoriesPreferences, getTodayCompletedStories
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Share2, 
-  Heart, 
-  Clock, 
-  User, 
-  Users, 
-  Crown, 
-  Book, 
-  BookOpen, 
-  History, 
-  Sparkles, 
+  Share2,
+  Heart,
+  Clock,
+  Users,
+  Crown,
+  Book,
+  BookOpen,
+  History,
+  Sparkles,
   Check,
-  Type,
-  Volume2,
-  VolumeX,
-  Play,
-  Pause,
-  RotateCcw,
   BookOpenText,
   BookmarkCheck,
-  ArrowRight,
-  Award, SlidersHorizontal
+  Award,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
@@ -33,7 +26,6 @@ import { shareContent } from '../lib/utils';
 import { ISLAMIC_STORIES } from '../data/islamicStories';
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
-import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
 
 const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: Sparkles, color: 'from-amber-500 to-orange-600' },
@@ -85,13 +77,6 @@ export const IslamicStoryDetail: React.FC = () => {
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [celebrate, setCelebrate] = useState<boolean>(false);
 
-  // Audio / TTS States
-  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
-  const [ttsSpeed, setTtsSpeed] = useState<number>(1);
-  const synthRef = useRef<SpeechSynthesis | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-
   const story = useMemo(() => {
     return ISLAMIC_STORIES.find(s => s.id === id);
   }, [id]);
@@ -124,16 +109,8 @@ export const IslamicStoryDetail: React.FC = () => {
     return () => {
       main?.removeEventListener('scroll', handleScroll);
       cancelAnimationFrame(frame);
-      if (synthRef.current) synthRef.current.cancel();
     };
   }, [story]);
-
-  // Init browser SpeechSynthesis
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      synthRef.current = window.speechSynthesis;
-    }
-  }, []);
 
   if (!story) {
     return (
@@ -178,92 +155,16 @@ export const IslamicStoryDetail: React.FC = () => {
     }
   };
 
-  // Text-To-Speech Controls
-  const handleSpeechPlayPause = () => {
-    if (!synthRef.current) return;
-
-    if (isSpeaking) {
-      if (isPaused) {
-        synthRef.current.resume();
-        setIsPaused(false);
-      } else {
-        synthRef.current.pause();
-        setIsPaused(true);
-      }
-    } else {
-      synthRef.current.cancel(); // cancel any active speech
-
-      const textToSpeak = `${story.title}. ${story.content}`;
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      
-      // Try to find a premium Arabic voice
-      const voices = synthRef.current.getVoices();
-      const arabicVoice = voices.find(v => v.lang.startsWith('ar'));
-      if (arabicVoice) {
-        utterance.voice = arabicVoice;
-      }
-      utterance.lang = 'ar-SA';
-      utterance.rate = ttsSpeed;
-
-      utterance.onend = () => {
-        setIsSpeaking(false);
-        setIsPaused(false);
-      };
-
-      utterance.onerror = () => {
-        setIsSpeaking(false);
-        setIsPaused(false);
-      };
-
-      utteranceRef.current = utterance;
-      synthRef.current.speak(utterance);
-      setIsSpeaking(true);
-      setIsPaused(false);
-    }
-  };
-
-  const handleSpeechStop = () => {
-    if (synthRef.current) {
-      synthRef.current.cancel();
-      setIsSpeaking(false);
-      setIsPaused(false);
-    }
-  };
-
-  // Handle speed toggling
-  const handleTtsSpeedToggle = () => {
-    const nextSpeed = ttsSpeed === 1 ? 1.25 : ttsSpeed === 1.25 ? 1.5 : ttsSpeed === 1.5 ? 0.85 : 1;
-    setTtsSpeed(nextSpeed);
-    
-    // If speaking, restart with new speed
-    if (isSpeaking && synthRef.current) {
-      synthRef.current.cancel();
-      const textToSpeak = `${story.title}. ${story.content}`;
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      const voices = synthRef.current.getVoices();
-      const arabicVoice = voices.find(v => v.lang.startsWith('ar'));
-      if (arabicVoice) utterance.voice = arabicVoice;
-      utterance.lang = 'ar-SA';
-      utterance.rate = nextSpeed;
-      utterance.onend = () => {
-        setIsSpeaking(false);
-        setIsPaused(false);
-      };
-      utteranceRef.current = utterance;
-      synthRef.current.speak(utterance);
-    }
-  };
-
   return (
     <div data-testid="story-detail" className={cn('min-h-full pb-12 text-start', themeDef.pageClass, themeDef.isDark ? 'force-dark' : 'force-light')}>
       {prefs.warmEyeCare && <div className="fixed inset-0 bg-amber-500/[0.06] pointer-events-none z-50" aria-hidden="true" />}
       
       {/* Sticky Top Header */}
       <div className={cn("sticky top-0 z-40 border-b", themeDef.headerClass)}>
-        <div className="px-4 py-3.5 flex items-center justify-between max-w-4xl mx-auto">
-          <div className="flex items-center gap-1">
+        <div className="px-3 sm:px-4 py-3.5 flex items-center justify-between gap-2 max-w-4xl mx-auto">
+          <div className="flex items-center gap-1 min-w-0">
             <BackButton />
-            <span className="text-xs font-black text-slate-400 dark:text-slate-500 hidden sm:inline">{t('sq_story_details', 'تفاصيل القصة')}</span>
+            <span className={cn('text-xs font-black hidden sm:inline truncate', themeDef.mutedTextClass)}>{t('sq_story_details', 'تفاصيل القصة')}</span>
           </div>
 
           {/* Scroll progress bar */}
@@ -271,31 +172,49 @@ export const IslamicStoryDetail: React.FC = () => {
             <div className="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-75" style={{ width: `${scrollProgress}%` }} />
           </div>
 
-          <div className="flex gap-1.5">
-            <button type="button" data-testid="story-detail-settings" onClick={() => setIsSettingsOpen(true)} aria-label={t('settings')} className={cn('rounded-xl border p-2.5 cursor-pointer', themeDef.cardClass)}><SlidersHorizontal size={18} /></button>
-            {/* Font Size Adjusters */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl px-1.5 py-0.5">
-              <button 
+          {/* Clean reading toolbar: font size, reader settings, favorite, share (no audio controls) */}
+          <div className="flex items-center gap-1 sm:gap-2">
+            <div className={cn('flex items-center rounded-xl border p-0.5', themeDef.cardClass, themeDef.hairlineClass)}>
+              <button
+                type="button"
                 onClick={() => setFontSize(prev => Math.max(16, prev - 2))}
                 disabled={fontSize <= 16}
-                className="p-1.5 text-xs font-black text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white disabled:opacity-30 cursor-pointer"
+                className="min-w-[34px] min-h-[36px] text-xs font-bold disabled:opacity-30 cursor-pointer"
                 title={t('sq_font_decrease', 'تصغير الخط')}
+                aria-label={t('sq_font_decrease', 'تصغير الخط')}
               >
                 أ-
               </button>
-              <div className="w-[1px] h-3 bg-slate-300 dark:bg-slate-700 mx-1" />
-              <button 
+              <button
+                type="button"
                 onClick={() => setFontSize(prev => Math.min(28, prev + 2))}
                 disabled={fontSize >= 28}
-                className="p-1.5 text-xs font-black text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white disabled:opacity-30 cursor-pointer"
+                className="min-w-[34px] min-h-[36px] text-xs font-bold disabled:opacity-30 cursor-pointer"
                 title={t('sq_font_increase', 'تكبير الخط')}
+                aria-label={t('sq_font_increase', 'تكبير الخط')}
               >
                 أ+
               </button>
             </div>
 
-            {/* Favorite button */}
-            <button 
+            <button
+              type="button"
+              data-testid="story-detail-settings"
+              onClick={() => setIsSettingsOpen(true)}
+              className={cn(
+                'min-h-[38px] px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors',
+                themeDef.cardClass,
+                themeDef.cardHoverClass
+              )}
+              title={t('settings')}
+              aria-label={t('settings')}
+            >
+              <SlidersHorizontal size={14} className={themeDef.accentTextClass} />
+              <span className="hidden sm:inline">{t('settings')}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 toggleFavoriteUnified({
                   id: story.id,
@@ -305,24 +224,32 @@ export const IslamicStoryDetail: React.FC = () => {
                   route: `/stories/${story.id}`
                 });
               }}
+              aria-pressed={isFavorite}
               className={cn(
-                "p-2.5 rounded-xl transition-all duration-300 active:scale-90 cursor-pointer",
-                isFavorite 
-                  ? "bg-rose-50 dark:bg-rose-950/30 text-rose-500 shadow-sm border border-rose-500/10" 
-                  : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 dark:text-slate-400"
+                'min-w-[38px] min-h-[38px] rounded-xl border flex items-center justify-center cursor-pointer transition-colors active:scale-90',
+                themeDef.hairlineClass,
+                isFavorite
+                  ? 'text-rose-600 bg-rose-500/10 border-rose-500/30'
+                  : themeDef.mutedTextClass
               )}
               title={t('sq_add_favorite', 'أضف للمفضلة')}
+              aria-label={t('sq_add_favorite', 'أضف للمفضلة')}
             >
-              <Heart size={18} className={isFavorite ? "fill-current" : ""} />
+              <Heart size={16} className={isFavorite ? 'fill-current' : ''} />
             </button>
 
-            {/* Share button */}
-            <button 
+            <button
+              type="button"
               onClick={handleShare}
-              className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition-colors text-slate-500 dark:text-slate-400 active:scale-90 cursor-pointer"
+              className={cn(
+                'min-w-[38px] min-h-[38px] rounded-xl border flex items-center justify-center cursor-pointer transition-colors active:scale-90',
+                themeDef.hairlineClass,
+                themeDef.mutedTextClass
+              )}
               title={t('sq_share_story', 'مشاركة القصة')}
+              aria-label={t('sq_share_story', 'مشاركة القصة')}
             >
-              <Share2 size={18} />
+              <Share2 size={16} />
             </button>
           </div>
         </div>
@@ -355,66 +282,6 @@ export const IslamicStoryDetail: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Audio Narrator Panel (Floating / Sticky widget) */}
-      {!prefs.focusMode && <div className="max-w-4xl mx-auto px-4 -mt-6 relative z-30">
-        <div className="bg-white dark:bg-slate-900 border border-slate-250/30 dark:border-slate-800/80 rounded-2xl p-4 shadow-xl shadow-slate-200/50 dark:shadow-none flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center text-white", isSpeaking ? "bg-emerald-500 animate-pulse" : "bg-slate-100 dark:bg-slate-800 text-slate-500")}>
-              <Volume2 size={20} />
-            </div>
-            <div>
-              <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">{t('sq_smart_reader', 'القارئ الصوتي الذكي')}</h4>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold">{t('sq_smart_reader_desc', 'استمع إلى تلاوة القصة بالصوت العربي الطبيعي')}</p>
-            </div>
-          </div>
-
-          {/* Audio Controls */}
-          <div className="flex items-center gap-2">
-            {isSpeaking && (
-              <button
-                onClick={handleSpeechStop}
-                className="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 text-rose-500 transition-all text-xs font-black flex items-center gap-1 cursor-pointer"
-                title={t('sq_stop_playback', 'إيقاف التشغيل')}
-              >
-                <RotateCcw size={14} />
-                <span>{t('sq_stop', 'إيقاف')}</span>
-              </button>
-            )}
-
-            <button
-              onClick={handleSpeechPlayPause}
-              className={cn(
-                "px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer",
-                isSpeaking && !isPaused
-                  ? "bg-amber-500 text-white shadow-md shadow-amber-500/10"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/10"
-              )}
-            >
-              {isSpeaking && !isPaused ? (
-                <>
-                  <Pause size={14} />
-                  <span>{t('sq_pause', 'إيقاف مؤقت')}</span>
-                </>
-              ) : (
-                <>
-                  <Play size={14} />
-                  <span>{isPaused ? t('sq_resume', 'استئناف') : t('sq_listen_now', 'استمع الآن')}</span>
-                </>
-              )}
-            </button>
-
-            {/* Speed toggle */}
-            <button
-              onClick={handleTtsSpeedToggle}
-              className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold hover:bg-slate-200 cursor-pointer"
-              title={t('sq_change_speed', 'تغيير سرعة القراءة')}
-            >
-              {ttsSpeed}x
-            </button>
-          </div>
-        </div>
-      </div>}
 
       {/* Main Content Area */}
 

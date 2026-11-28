@@ -13,12 +13,14 @@ import { RateAndShareModal } from './RateAndShareModal';
 import { RECITERS } from '../reciters';
 import { useAppContext } from '../AppContext';
 import { useQuranSettings } from '../context/QuranSettingsContext';
-import { cn, checkInputSafety, sanitizeString, copyTextToClipboard, shareContent, triggerHaptic } from '../lib/utils';
+import { cn, checkInputSafety, sanitizeString, copyTextToClipboard, shareContent, triggerHaptic, normalizeCompleteDhikrText, completeDhikrList } from '../lib/utils';
 import { useTranslation } from '../i18n';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 
 import { NOTIFICATION_SOUNDS } from '../constants';
 import { RandomDhikrOverlayCard } from './RandomDhikrOverlayCard';
+import { SupportEmailCard } from './SupportEmailCard';
+import { SUPPORT_EMAIL, supportMailtoUrl } from '../config/contact';
 import { MushafDownloader } from './MushafDownloader';
 import { TafsirDownloader } from './TafsirDownloader';
 import { OfflineManager } from './OfflineManager';
@@ -2091,9 +2093,8 @@ export const Settings: React.FC = () => {
                      <button
                        key={idx}
                        onClick={() => {
-                         const current = settings.customRandomAdhkar || [];
-                         const merged = Array.from(new Set([...current, ...preset.items]));
-                         updateSettings({ customRandomAdhkar: merged });
+                         // Whole formulas only, without near-duplicates.
+                         updateSettings({ customRandomAdhkar: completeDhikrList([...(settings.customRandomAdhkar || []), ...preset.items]) });
                        }}
                        className="bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 font-black text-xs px-3 py-1.5 rounded-xl border border-teal-500/30 transition-all active:scale-95"
                      >
@@ -2129,8 +2130,8 @@ export const Settings: React.FC = () => {
                          }
                          setSettingsError(null);
                          const currentList = settings.customRandomAdhkar || [];
-                         const cleaned = sanitizeString(val);
-                         if (!currentList.includes(cleaned)) {
+                         const cleaned = normalizeCompleteDhikrText(sanitizeString(val));
+                         if (cleaned && !currentList.map(normalizeCompleteDhikrText).includes(cleaned)) {
                            updateSettings({ customRandomAdhkar: [cleaned, ...currentList] });
                            target.value = '';
                          }
@@ -2151,8 +2152,8 @@ export const Settings: React.FC = () => {
                        }
                        setSettingsError(null);
                        const currentList = settings.customRandomAdhkar || [];
-                       const cleaned = sanitizeString(val);
-                       if (!currentList.includes(cleaned)) {
+                       const cleaned = normalizeCompleteDhikrText(sanitizeString(val));
+                       if (cleaned && !currentList.map(normalizeCompleteDhikrText).includes(cleaned)) {
                          updateSettings({ customRandomAdhkar: [cleaned, ...currentList] });
                          input.value = '';
                        }
@@ -2165,10 +2166,11 @@ export const Settings: React.FC = () => {
                </div>
 
                {/* Custom Dhikr List Display */}
-               <div className="mt-3.5 space-y-1.5 max-h-40 overflow-y-auto pr-1 scrollbar-hide">
+               <div className="mt-3.5 space-y-1.5 max-h-48 overflow-y-auto pr-1 scrollbar-hide">
                  {(settings.customRandomAdhkar || []).map((dhikr, i) => (
-                   <div key={i} className="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/5 text-right">
-                     <span className="text-xs sm:text-sm text-white/90 font-black truncate flex-1 pr-1">{dhikr}</span>
+                   <div key={i} className="flex items-center justify-between gap-2 bg-white/5 p-2.5 rounded-xl border border-white/5 text-right">
+                     {/* Wraps instead of truncating, so the whole dhikr is readable. */}
+                     <span dir="auto" className="text-xs sm:text-sm text-white/90 font-black flex-1 min-w-0 pr-1 whitespace-normal break-words leading-relaxed">{normalizeCompleteDhikrText(dhikr)}</span>
                      <button
                        onClick={() => {
                          const updated = (settings.customRandomAdhkar || []).filter((_, idx) => idx !== i);
@@ -2804,11 +2806,14 @@ export const Settings: React.FC = () => {
                 <span className="text-xs sm:text-sm font-black text-white">{t('social_telegram', 'تليغرام')}</span>
               </a>
               
-              <a href="mailto:azkarelmoumen.support@gmail.com" className="flex items-center gap-3 p-3.5 rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 hover:border-white/30 transition-all group col-span-2 shadow-sm">
+              <a href={supportMailtoUrl()} className="flex items-center gap-3 p-3.5 rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 hover:border-white/30 transition-all group col-span-2 shadow-sm">
                 <div className="w-9 h-9 rounded-lg bg-amber-500 flex items-center justify-center text-white shrink-0 group-hover:scale-110 transition-transform shadow">
                   <Mail size={18} />
                 </div>
-                <span className="text-xs sm:text-sm font-black text-white">{t('social_email', 'تواصل معنا عبر البريد')}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs sm:text-sm font-black text-white">{t('social_email', 'تواصل معنا عبر البريد')}</span>
+                  <span dir="ltr" className="block text-[11px] sm:text-xs font-bold text-amber-200 break-all mt-0.5">{SUPPORT_EMAIL}</span>
+                </span>
               </a>
             </div>
           </div>
@@ -3810,7 +3815,9 @@ const DeveloperCard = React.memo(() => {
               <p className="text-xs sm:text-sm text-white/80 leading-relaxed font-bold text-center">
                 {t('developer_message', 'تم تطوير هذا التطبيق بحب وعناية ليكون رفيقك اليومي في ذكر الله. نسأل الله أن يتقبل منا ومنكم صالح الأعمال.')}
               </p>
-              
+
+              <SupportEmailCard tone="dark" />
+
               <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
                 <button onClick={(e) => { e.stopPropagation(); navigate('/contact'); }} className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 transition-colors rounded-xl text-xs sm:text-sm font-black text-emerald-300 active:scale-95 shadow-sm cursor-pointer">
                   <Mail size={16} />

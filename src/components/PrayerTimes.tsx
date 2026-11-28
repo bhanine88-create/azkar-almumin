@@ -20,19 +20,12 @@ import { Sun,
   Search, 
   MapPin, 
   Clock, 
-  Navigation, 
   Plus, 
   Minus, 
   Calendar, 
   Info,
-  ChevronRight,
   Compass,
   AlertCircle,
-  Globe,
-  Bell,
-  BellOff,
-  VolumeX,
-  Heart,
   Square } from 'lucide-react';
 import { cn, getDayName, getHijriDate, getGregorianDate, getLocaleCode } from '../lib/utils';
 import { useAppContext } from '../AppContext';
@@ -44,6 +37,10 @@ import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemov
 import { useAppStability } from '../services/stabilityManager';
 import { useGlobalAudio } from '../context/GlobalAudioContext';
 import { LOCATION_SOURCE_KEY, PRAYER_LOCATION_EVENT, detectLocationByIp, getLocationSource, resolvePrayerLocationIfNeeded, saveLocation } from '../services/prayerLocation';
+import { PrayerHeroCard } from './prayer/PrayerHeroCard';
+import { PrayerTableRow } from './prayer/PrayerTableRow';
+import { CityManagementCard, type SavedPrayerCity } from './prayer/CityManagementCard';
+import { useAndroidBackClose } from '../hooks/useAndroidBackClose';
 
 const PRAYER_NAMES: Record<string, { ar: string; icon: React.ReactNode }> = {
   Fajr: { ar: 'الفجر', icon: <Sunrise size={20} /> },
@@ -55,6 +52,46 @@ const PRAYER_NAMES: Record<string, { ar: string; icon: React.ReactNode }> = {
 };
 
 const PRAYER_KEYS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+// Rows of the always-visible prayer table (Sunrise is shown but cannot be marked as done).
+const TABLE_PRAYER_KEYS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+// 12-hour clock: «hh:mm ص/م» in Arabic, the locale's own 12-hour form otherwise.
+const formatClockTime = (h: number, m: number, lang: string) => {
+  if (lang !== 'ar') {
+    return new Intl.DateTimeFormat(getLocaleCode(lang), { hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(2000, 0, 1, h, m));
+  }
+  const displayH = h % 12 === 0 ? 12 : h % 12;
+  return `${displayH.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'م' : 'ص'}`;
+};
+
+// Minutes since midnight of a stored timing ("HH:mm", optionally with AM/PM).
+const parseTimingMinutes = (raw: string | undefined): number | null => {
+  const match = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i.exec((raw || '').trim());
+  if (!match) return null;
+  let h = Number(match[1]);
+  const m = Number(match[2]);
+  if (match[3]) h = h % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0);
+  return h > 23 || m > 59 ? null : h * 60 + m;
+};
+
+const formatTimingLabel = (raw: string | undefined, lang: string) => {
+  const minutes = parseTimingMinutes(raw);
+  return minutes === null ? '--:--' : formatClockTime(Math.floor(minutes / 60), minutes % 60, lang);
+};
+
+const SAVED_CITIES_KEY = 'prayer_saved_cities';
+const MAX_SAVED_CITIES = 8;
+const savedCityId = (name: string, country: string) => `${name}|${country}`.trim().toLowerCase();
+const loadSavedCities = (): SavedPrayerCity[] => {
+  try {
+    const parsed = JSON.parse(safeLocalStorageGetItem(SAVED_CITIES_KEY) || '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((c: any) => c && typeof c.name === 'string' && c.lat && c.lng)
+      : [];
+  } catch {
+    return [];
+  }
+};
 
 const SPIRITUAL_INSIGHTS = [
   { type: 'verse', text: 'إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا', source: 'سورة النساء - 103' },
@@ -74,14 +111,6 @@ const SPIRITUAL_INSIGHTS = [
   { type: 'hadith', text: 'من صلى العشاء في جماعة فكأنما قام نصف الليل، ومن صلى الصبح في جماعة فكأنما صلى الليل كله', source: 'صحيح مسلم' },
 ];
 
-const PRAYER_THEMES: Record<string, { id: string; name: string; bg: string; accent: string; text: string }> = {
-  Fajr: { id: 'fajr', name: 'الفجر', bg: 'from-emerald-600 via-teal-700 to-teal-900', accent: 'text-emerald-300', text: 'text-white' },
-  Sunrise: { id: 'sunrise', name: 'الشروق', bg: 'from-amber-400 via-orange-500 to-amber-600', accent: 'text-yellow-200', text: 'text-slate-900' },
-  Dhuhr: { id: 'dhuhr', name: 'الظهر', bg: 'from-sky-500 via-blue-600 to-indigo-800', accent: 'text-sky-300', text: 'text-white' },
-  Asr: { id: 'asr', name: 'العصر', bg: 'from-orange-500 via-amber-600 to-amber-800', accent: 'text-amber-200', text: 'text-white' },
-  Maghrib: { id: 'maghrib', name: 'المغرب', bg: 'from-indigo-600 via-purple-700 to-slate-900', accent: 'text-indigo-300', text: 'text-white' },
-  Isha: { id: 'isha', name: 'العشاء', bg: 'from-slate-800 via-slate-900 to-blue-950', accent: 'text-blue-300', text: 'text-white' },
-};
 
 export const PrayerTimes: React.FC = () => {
   useAppStability({
@@ -89,7 +118,7 @@ export const PrayerTimes: React.FC = () => {
     autoRecycleOnUnmount: true,
   });
 
-  const { navigate, goBack } = useSmartNavigation();
+  const { navigate } = useSmartNavigation();
   const { settings, updateSettings, progress, addWorshipActivity, updateProgress } = useAppContext();
   const { t, currentLang } = useTranslation(settings.appLanguage);
   const listComma = currentLang === 'ar' || currentLang === 'ur' ? '، ' : ', ';
@@ -108,10 +137,11 @@ export const PrayerTimes: React.FC = () => {
     }
     return c;
   };
-  const { activeAdhanId, isAdhanPlaying, toggleAdhan, stopAdhan, stopCurrentAudio, playAdhan } = useGlobalAudio();
+  const { activeAdhanId, isAdhanPlaying, toggleAdhan, stopCurrentAudio, playAdhan } = useGlobalAudio();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  useAndroidBackClose(showSettings, () => setShowSettings(false));
   const [city, setCity] = useState(safeLocalStorageGetItem('prayer_city') || 'Makkah');
   const [country, setCountry] = useState(safeLocalStorageGetItem('prayer_country') || 'SA');
   
@@ -126,6 +156,48 @@ export const PrayerTimes: React.FC = () => {
   const [weeklyData, setWeeklyData] = useState<any[]>([]);
 
   const [locationMessage, setLocationMessage] = useState<{ text: string; type: 'success' | 'error' | 'loading' | null }>({ text: '', type: null });
+
+  // Saved cities for quick switching from the settings modal. Seeded with the
+  // current location the first time so existing users see their city.
+  const [savedCities, setSavedCities] = useState<SavedPrayerCity[]>(() => {
+    const list = loadSavedCities();
+    const sc = safeLocalStorageGetItem('prayer_city');
+    const sLat = safeLocalStorageGetItem('prayer_lat');
+    const sLng = safeLocalStorageGetItem('prayer_lng');
+    if (list.length === 0 && sc && sLat && sLng && !/^-?\d+(\.\d+)?$/.test(sc.trim())) {
+      const sco = safeLocalStorageGetItem('prayer_country') || '';
+      list.push({ id: savedCityId(sc, sco), name: sc, country: sco, lat: sLat, lng: sLng, timezone: safeLocalStorageGetItem('prayer_timezone') || undefined });
+    }
+    return list;
+  });
+  useEffect(() => {
+    safeLocalStorageSetItem(SAVED_CITIES_KEY, JSON.stringify(savedCities));
+  }, [savedCities]);
+
+  const rememberCity = (entry: Omit<SavedPrayerCity, 'id'>) => {
+    // GPS without reverse geocoding stores the latitude as the city name: not worth keeping.
+    if (!entry.name || !entry.lat || !entry.lng || /^-?\d+(\.\d+)?$/.test(entry.name.trim())) return;
+    const id = savedCityId(entry.name, entry.country);
+    setSavedCities(prev => {
+      const existing = prev.find(c => c.id === id);
+      const sameSpot = !!existing && existing.lat === entry.lat && existing.lng === entry.lng;
+      if (sameSpot && (!entry.timezone || entry.timezone === existing!.timezone)) return prev;
+      const merged: SavedPrayerCity = { ...entry, id, timezone: entry.timezone || (sameSpot ? existing!.timezone : undefined) };
+      return [merged, ...prev.filter(c => c.id !== id)].slice(0, MAX_SAVED_CITIES);
+    });
+  };
+
+  const handleDeleteSavedCity = (id: string) => {
+    setSavedCities(prev => prev.filter(c => c.id !== id));
+  };
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const focusCitySearch = () => {
+    const input = searchInputRef.current;
+    if (!input) return;
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input.focus({ preventScroll: true });
+  };
 
   // Autocomplete search states and methods
   const [searchQuery, setSearchQuery] = useState('');
@@ -180,6 +252,7 @@ export const PrayerTimes: React.FC = () => {
 
     setSearchQuery('');
     setSearchResults([]);
+    rememberCity({ name: finalCity, country: finalCountry, lat: newLat, lng: newLng, timezone: timezone || undefined });
 
     await fetchTimes(finalCity, finalCountry, method, asrMethod, settings.hijriOffset || 0, false, newLat, newLng);
     safeLocalStorageSetItem(LOCATION_SOURCE_KEY, 'manual');
@@ -196,12 +269,17 @@ export const PrayerTimes: React.FC = () => {
   // for it on every visit (it used to be tried once, and a failed first try
   // left Makkah for good). Also follow a location found at app start-up.
   useEffect(() => {
-    const onLocation = () => {
+    const onLocation = (e: Event) => {
       setCity(safeLocalStorageGetItem('prayer_city') || 'Makkah');
       setCountry(safeLocalStorageGetItem('prayer_country') || 'SA');
       setLat(safeLocalStorageGetItem('prayer_lat'));
       setLng(safeLocalStorageGetItem('prayer_lng'));
       setUseGPS(safeLocalStorageGetItem('prayer_use_gps') === 'true');
+      // Locations saved by the shared service (network detection) carry their details.
+      const detail = (e as CustomEvent).detail;
+      if (detail?.city && detail.lat && detail.lng) {
+        rememberCity({ name: detail.city, country: detail.country || '', lat: detail.lat, lng: detail.lng, timezone: detail.timezone });
+      }
     };
     window.addEventListener(PRAYER_LOCATION_EVENT, onLocation);
     resolvePrayerLocationIfNeeded().catch(() => {});
@@ -294,15 +372,7 @@ export const PrayerTimes: React.FC = () => {
     const formatMinutesToTime = (totalMinutes: number) => {
       let cleanMin = Math.round(totalMinutes) % 1440;
       if (cleanMin < 0) cleanMin += 1440;
-      const h = Math.floor(cleanMin / 60);
-      const m = cleanMin % 60;
-      const isPm = h >= 12;
-      const displayH = h % 12 === 0 ? 12 : h % 12;
-      if (currentLang !== 'ar') {
-        return new Intl.DateTimeFormat(getLocaleCode(currentLang), { hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(2000, 0, 1, h, m));
-      }
-      const amPm = isPm ? 'م' : 'ص';
-      return `${displayH.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${amPm}`;
+      return formatClockTime(Math.floor(cleanMin / 60), cleanMin % 60, currentLang);
     };
 
     try {
@@ -669,6 +739,7 @@ export const PrayerTimes: React.FC = () => {
             safeLocalStorageSetItem('prayer_city', detectedCity);
             safeLocalStorageSetItem('prayer_country', detectedCountry);
             safeLocalStorageSetItem(LOCATION_SOURCE_KEY, 'gps');
+            rememberCity({ name: detectedCity, country: detectedCountry, lat: latitude, lng: longitude });
             window.dispatchEvent(new CustomEvent(PRAYER_LOCATION_EVENT));
 
             await fetchTimes(detectedCity, detectedCountry, method, asrMethod, settings.hijriOffset || 0, true, latitude, longitude);
@@ -724,6 +795,42 @@ export const PrayerTimes: React.FC = () => {
 
   const handleGPSDetect = () => {
     detectLocation('gps');
+  };
+
+  // Re-detects an automatic location, or re-syncs the timings of a chosen city.
+  const handleRefresh = async () => {
+    const source = getLocationSource();
+    if (source !== 'manual') {
+      await detectLocation(source === 'gps' ? 'gps' : 'ip');
+      return;
+    }
+    setLocationMessage({ text: t('pt_syncing', 'جاري تحديث مواقيت الصلاة ومزامنتها الآن...'), type: 'loading' });
+    try {
+      await fetchTimes(city, country, method, asrMethod, settings.hijriOffset || 0, useGPS, lat || undefined, lng || undefined);
+      setLocationMessage({ text: t('pt_sync_success', 'تم بنجاح تحديث ومزامنة المواقيت لمدينة {{city}}!', { city }), type: 'success' });
+      setTimeout(() => setLocationMessage({ text: '', type: null }), 3000);
+    } catch (err) {
+      setLocationMessage({ text: t('pt_update_error', 'حدث خطأ أثناء التحديث. الرجاء المحاولة مجدداً.'), type: 'error' });
+      setTimeout(() => setLocationMessage({ text: '', type: null }), 4000);
+    }
+  };
+
+  const handleSelectSavedCity = (c: SavedPrayerCity) => {
+    handleSelectCity({ name: c.name, country: c.country, latitude: c.lat, longitude: c.lng, timezone: c.timezone });
+  };
+
+  // Same default as the notification scheduler: on for the five prayers, off for Sunrise until enabled.
+  const isPrayerAlertOn = (key: string) => settings.prayerNotificationSettings
+    ? settings.prayerNotificationSettings[key] !== false
+    : key !== 'Sunrise';
+
+  const togglePrayerAlert = (key: string) => {
+    updateSettings({
+      prayerNotificationSettings: {
+        ...(settings.prayerNotificationSettings || { Sunrise: false }),
+        [key]: !isPrayerAlertOn(key),
+      },
+    });
   };
 
   // One clock determines both the countdown and every capsule state.
@@ -905,8 +1012,6 @@ export const PrayerTimes: React.FC = () => {
     return { weekday, hijri };
   };
 
-  // Highlight themes
-  const currentTheme = PRAYER_THEMES[timeRemaining?.nextPrayerKey || 'Fajr'] || PRAYER_THEMES['Fajr'];
 
   const [newInsightType, setNewInsightType] = useState<'verse' | 'hadith'>('verse');
   const [newInsightText, setNewInsightText] = useState('');
@@ -918,6 +1023,16 @@ export const PrayerTimes: React.FC = () => {
     updateSettings({ customSpiritualInsights: [...(settings.customSpiritualInsights || []), newInsight] });
     setNewInsightText('');
     setNewInsightSource('');
+  };
+
+  const nowMinutes = liveTime.getHours() * 60 + liveTime.getMinutes();
+  const prayerRowLabels = {
+    now: t('pt_now', 'الآن'),
+    listen: t('pt_preview_adhan', 'استماع لتنبيه الأذان المقترح'),
+    done: t('pt_done_title', 'تمت تأديتها بنجاح'),
+    markDone: t('pt_mark_done', 'تحديد كمكتملة'),
+    alertOn: t('pt_alert_on', 'التنبيه مفعل (اضغط للكتم)'),
+    alertOff: t('pt_alert_off', 'التنبيه مكتوم (اضغط للتفعيل)'),
   };
 
   return (
@@ -976,219 +1091,59 @@ export const PrayerTimes: React.FC = () => {
           </div>
         ) : data ? (
           <>
-            {/* Live Clock, Gregorian and Hijri header bar */}
-            <div className="bg-gradient-to-l from-teal-900 via-teal-950 to-slate-900 text-white rounded-3xl p-5 shadow-lg border border-teal-800/20 relative overflow-hidden">
-              <div 
-                className="absolute inset-0 opacity-[0.05] mix-blend-overlay pointer-events-none" 
-                style={{ backgroundImage: "url('/images/arabesque.png')" }} 
-              />
-              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="text-right space-y-1">
-                  <div className="flex items-center gap-1.5 justify-end text-[10px] uppercase font-black text-emerald-400 tracking-wider">
-                    <span>{city}{listComma}{displayCountry(country)}</span>
-                    <MapPin size={11} />
-                  </div>
-                  <h2 className="text-xl font-black text-amber-200" style={{ fontFamily: "Amiri, serif" }}>
-                    {getDayName(liveTime, currentLang)}{listComma}{getHijriDate(liveTime, settings.hijriOffset, currentLang)}
-                  </h2>
-                  <p className="text-xs text-slate-300 font-semibold">
-                    {getGregorianDate(liveTime, currentLang)}
-                  </p>
-                </div>
-                
-                {/* Real-time Ticking Digital clock */}
-                <div className="bg-black/25 backdrop-blur-md rounded-2xl px-5 py-2.5 border border-white/10 flex flex-col items-center justify-center self-center min-w-[150px]">
-                  <span className="text-4xl font-mono text-amber-300 font-black tracking-widest drop-shadow-md">
-                    {(() => {
-                      return liveTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-                    })()}
-                  </span>
-                  <span className="text-[9px] text-teal-300/80 font-bold uppercase mt-1">{t('pt_current_time', 'توقيت الساعة الحالية')}</span>
-                </div>
-              </div>
-            </div>
+            {/* Emerald hero: location, countdown to the next adhan (same timeline as the Home card) and the date bar */}
+            <PrayerHeroCard
+              locationLabel={t('p5p_current_location', 'الموقع الحالي: {{city}}', { city: city || t('pt_unknown', 'غير معروف') })}
+              onOpenLocation={() => setShowSettings(true)}
+              refreshLabel={t('pt_refresh_now', 'تحديث فوري')}
+              isRefreshing={locationMessage.type === 'loading'}
+              onRefresh={handleRefresh}
+              untilNextLabel={t('p5p_until_adhan', 'باقي على أذان {{prayer}}', { prayer: pn(timeRemaining?.nextPrayerKey || 'Fajr') })}
+              currentPrayerLabel={timeRemaining?.currentPrayerKey
+                ? t('p5p_now_prayer_time', 'حان الآن وقت صلاة {{prayer}}', { prayer: pn(timeRemaining.currentPrayerKey) })
+                : undefined}
+              timeRemaining={timeRemaining}
+              dayAndHijri={`${getDayName(liveTime, currentLang)}${listComma}${getHijriDate(liveTime, settings.hijriOffset, currentLang)}`}
+              gregorian={getGregorianDate(liveTime, currentLang)}
+              clock={formatClockTime(liveTime.getHours(), liveTime.getMinutes(), currentLang)}
+              clockLabel={t('pt_current_time', 'توقيت الساعة الحالية')}
+            />
 
+            {/* Six-prayer table, shown directly when the page opens */}
+            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200/70 dark:border-slate-800/80 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+              {TABLE_PRAYER_KEYS.filter(key => key !== 'Sunrise' || !!data?.timings?.Sunrise).map((key) => {
+                const { ar, icon } = PRAYER_NAMES[key];
+                const isNext = timeRemaining?.nextPrayerKey === key;
+                const isCurrent = timeRemaining?.currentPrayerKey === key;
+                const minutes = parseTimingMinutes(data?.timings?.[key]);
+                const isPast = !isNext && !isCurrent && minutes !== null && minutes <= nowMinutes;
+                const isObligatory = key !== 'Sunrise';
+                const offset = settings.prayerManualMode ? 0 : (settings.prayerOffsets?.[key] || 0);
 
-            {/* BEAUTIFUL NEXT EXPECTED PRAYER COUNTDOWN BANNER */}
-            {(() => {
-              if (!timeRemaining) return null;
-
-              const nextKey = timeRemaining.nextPrayerKey;
-
-              const getNextObligatory = (key: string): string => {
-                if (key === 'Sunrise') return 'Dhuhr';
-                return key;
-              };
-
-              const bannerPrayerKey = getNextObligatory(nextKey);
-              const prayerTimeStr = data?.timings?.[bannerPrayerKey]?.split(' ')[0] || '--:--';
-
-              return (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-3xl p-5 shadow-xl border relative overflow-hidden text-start transition-all duration-300 bg-gradient-to-br from-slate-900 via-teal-950 to-emerald-950 border-emerald-500/20 text-white"
-                >
-                  {/* Visual abstract overlay */}
-                  <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
-                  <div className="absolute top-0 left-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-                  <div className="absolute bottom-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
-                  
-                  <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-300 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-500/20 animate-pulse">
-                        <Sparkles size={10} />
-                        <span>{t('pt_next_prayer_badge', 'الصلاة القادمة المنتظرة')}</span>
-                      </span>
-                      
-                      <h3 className="text-xl font-black text-slate-100 flex items-center gap-2 mt-1">
-                        <span>{t('pt_prayer_named', 'صلاة {{prayer}}', { prayer: pn(bannerPrayerKey) })}</span>
-                        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg text-teal-300 bg-teal-500/10">
-                          {t('pt_adhan_at', 'أذان {{time}}', { time: prayerTimeStr })}
-                        </span>
-                      </h3>
-                    </div>
-
-                    <div className="flex flex-col gap-1 items-start md:items-end text-right">
-                      <p className="text-sm md:text-base text-slate-100 font-bold mb-1">
-                        {t('pt_time_left_for', 'الوقت المتبقي لصلاة {{prayer}} هو', { prayer: pn(bannerPrayerKey) })}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 justify-end mt-1 text-lg md:text-xl font-black text-amber-300">
-                        {timeRemaining.hours > 0 && (
-                          <>
-                            <span>{timeRemaining.hours}</span>
-                            <span className="text-sm font-bold text-amber-300/80">{t('pt_hour', 'ساعة')}</span>
-                            <span className="text-amber-300/50">{t('pt_and', 'و')}</span>
-                          </>
-                        )}
-                        <span>{timeRemaining.minutes}</span>
-                        <span className="text-sm font-bold text-amber-300/80">{t('pt_minute', 'دقيقة')}</span>
-                        <span className="text-amber-300/50">{t('pt_and', 'و')}</span>
-                        <span className="text-rose-300">{timeRemaining.seconds}</span>
-                        <span className="text-sm font-bold text-rose-300/80">{t('pt_second', 'ثانية')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Micro Progress Bar */}
-                  <div className="mt-4 w-full bg-white/5 h-1.5 rounded-full overflow-hidden border border-white/5">
-                    <div 
-                      className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-300 rounded-full transition-all duration-1000"
-                      style={{ width: `${timeRemaining.progress}%` }}
-                    />
-                  </div>
-                </motion.div>
-              );
-            })()}
-
-
-            {/* STUNNING PRAYER TIMES CAPSULES STRIP */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse-slow shadow-lg shadow-emerald-500/50" />
-                  <span className="text-xs font-black uppercase text-slate-800 dark:text-slate-250 tracking-wider">{t('pt_capsules_title', 'مواقيت كبسولات ذكية لمدينة {{city}}', { city })}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const source = getLocationSource();
-                    if (source !== 'manual') {
-                      await detectLocation(source === 'gps' ? 'gps' : 'ip');
-                      return;
-                    }
-                    setLocationMessage({ text: t('pt_syncing', 'جاري تحديث مواقيت الصلاة ومزامنتها الآن...'), type: 'loading' });
-                    try {
-                      await fetchTimes(city, country, method, asrMethod, settings.hijriOffset || 0, useGPS, lat || undefined, lng || undefined);
-                      setLocationMessage({ text: t('pt_sync_success', 'تم بنجاح تحديث ومزامنة المواقيت لمدينة {{city}}!', { city }), type: 'success' });
-                      setTimeout(() => setLocationMessage({ text: '', type: null }), 3000);
-                    } catch (err) {
-                      setLocationMessage({ text: t('pt_update_error', 'حدث خطأ أثناء التحديث. الرجاء المحاولة مجدداً.'), type: 'error' });
-                      setTimeout(() => setLocationMessage({ text: '', type: null }), 4000);
-                    }
-                  }}
-                  className="text-[10px] text-emerald-600 dark:text-emerald-400 font-black bg-emerald-500/10 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-emerald-500/20 active:scale-95 transition-all flex items-center gap-1.5 border border-emerald-500/20 shadow-sm"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>{t('pt_refresh_now', 'تحديث فوري')}</span>
-                </button>
-              </div>
-
-              {/* Grid Layout of capsules - 5 columns on desktop, dynamic on mobile */}
-              <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                {PRAYER_KEYS.map((key) => {
-                  const { ar, icon } = PRAYER_NAMES[key];
-                  const isCurrent = timeRemaining?.currentPrayerKey === key;
-                  const isNext = timeRemaining?.nextPrayerKey === key;
-                  const isDone = completedPrayersToday.includes(ar);
-                  const rawTime = data?.timings?.[key] || '--:--';
-                  const prayerTime = rawTime.split(' ')[0];
-
-                  return (
-                    <motion.button
-                      key={key}
-                      data-prayer-key={key}
-                      data-prayer-state={isCurrent ? 'now' : isNext ? 'upcoming' : isDone ? 'done' : 'past'}
-                      aria-pressed={isDone}
-                      onClick={() => handleMarkAsDone(ar)}
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.97 }}
-                      className={cn(
-                        "flex flex-col items-center justify-center p-1.5 xs:p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border shadow-sm transition-all duration-300 relative overflow-hidden outline-none cursor-pointer text-center",
-                        isCurrent
-                            ? "bg-gradient-to-br from-emerald-500 via-teal-600 to-emerald-800 text-white border-emerald-400 ring-2 ring-emerald-500/15 shadow-md shadow-emerald-500/25"
-                            : isNext
-                              ? "bg-gradient-to-br from-amber-500/10 via-amber-600/5 to-transparent border-amber-400 ring-2 ring-amber-500/15 shadow-md dark:from-amber-950/30 dark:to-slate-900 text-slate-800 dark:text-slate-100"
-                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-900"
-                      )}
-                    >
-                      {/* Active glowing indicator light inside the capsule */}
-                      {isCurrent && (
-                        <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-yellow-300 to-transparent" />
-                      )}
-                      {isNext && (
-                        <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-amber-400 to-transparent animate-pulse" />
-                      )}
-
-                      {/* Icon with elegant style */}
-                      <span className={cn(
-                        "p-1 sm:p-1.5 rounded-full transition-all text-xs flex items-center justify-center mb-1 [&_svg]:w-3.5 [&_svg]:h-3.5 sm:[&_svg]:w-5 sm:[&_svg]:h-5",
-                        isDone
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                          : isCurrent
-                            ? "bg-white/20 text-white"
-                            : isNext
-                              ? "bg-amber-500/20 text-amber-650 dark:text-amber-400 animate-pulse"
-                              : "bg-slate-200/50 dark:bg-slate-800 text-slate-400 dark:text-slate-500"
-                      )}>
-                        {icon}
-                      </span>
-
-                      {/* Content */}
-                      <div className="flex flex-col items-center justify-center text-center">
-                        <span className="text-[9px] sm:text-[10px] uppercase font-extrabold tracking-widest opacity-80">{pn(key)}</span>
-                        <span className="text-[10px] sm:text-[12px] font-mono font-black tracking-tight mt-0.5">{prayerTime}</span>
-                      </div>
-
-                      {/* State Badges inside the capsule pill */}
-                      {isDone && (
-                        <span className="text-[7px] sm:text-[8px] font-black bg-emerald-50 text-emerald-700 p-0.5 rounded-full flex items-center justify-center mt-1">
-                          <CheckCircle2 size={10} className="stroke-[3px]" />
-                        </span>
-                      )}
-                      {isCurrent ? (
-                        <span className="text-[7px] sm:text-[7.5px] font-black bg-yellow-300 text-emerald-950 px-1 py-0.5 rounded-full uppercase tracking-tighter shadow-sm animate-pulse mt-1">
-                          {t('pt_now', 'الآن')}
-                        </span>
-                      ) : isNext ? (
-                        <span className="text-[7px] sm:text-[7.5px] font-black bg-amber-400 text-amber-950 px-1 py-0.5 rounded-full uppercase tracking-tighter shadow-sm animate-pulse mt-1">
-                          {t('pt_upcoming', 'المنتظرة')}
-                        </span>
-                      ) : null}
-                    </motion.button>
-                  );
-                })}
-              </div>
+                return (
+                  <PrayerTableRow
+                    key={key}
+                    prayerKey={key}
+                    name={pn(key)}
+                    icon={icon}
+                    time={formatTimingLabel(data?.timings?.[key], currentLang)}
+                    offsetLabel={offset !== 0
+                      ? t('pt_offset_label', 'تعديل ({{offset}} د)', { offset: `${offset > 0 ? '+' : ''}${offset}` })
+                      : undefined}
+                    isNext={isNext}
+                    isCurrent={isCurrent}
+                    isPast={isPast}
+                    isObligatory={isObligatory}
+                    isDone={isObligatory && completedPrayersToday.includes(ar)}
+                    isAlertOn={isPrayerAlertOn(key)}
+                    isPlaying={activeAdhanId === key && isAdhanPlaying}
+                    labels={prayerRowLabels}
+                    onTogglePlay={() => handleTogglePlayAudio(settings.prayerRingtone || 'default', key)}
+                    onMarkDone={() => handleMarkAsDone(ar)}
+                    onToggleAlert={() => togglePrayerAlert(key)}
+                  />
+                );
+              })}
             </div>
 
             {/* Smart Navigation Section Tabs */}
@@ -1222,7 +1177,7 @@ export const PrayerTimes: React.FC = () => {
               </button>
             </div>
 
-            {/* TAB CONTENT: Today Prayers List */}
+            {/* TAB CONTENT: Today (Qibla, voluntary-prayer times, quick links, insight) — the prayer table itself is above */}
             <AnimatePresence mode="wait">
               {activeTab === 'today' && (
                 <motion.div
@@ -1232,135 +1187,6 @@ export const PrayerTimes: React.FC = () => {
                   exit={{ opacity: 0, y: -10 }}
                   className="space-y-4"
                 >
-                  {/* Daily Prayer list with Premium audio toggles and complete configurations */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {PRAYER_KEYS.map((key) => {
-                      const { ar, icon } = PRAYER_NAMES[key];
-                      const isCurrent = timeRemaining?.currentPrayerKey === key;
-                      const isDone = completedPrayersToday.includes(ar);
-                      const isAlertEnabled = settings.prayerNotificationSettings?.[key] ?? true;
-                      
-                      // Sound file reference or sound key for preview
-                      const targetSoundUrl = settings.prayerRingtone || 'default';
-
-                      return (
-                        <motion.div 
-                          key={key} 
-                          whileHover={{ scale: 1.01 }} 
-                          className={cn(
-                            "group p-3 min-[400px]:p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden flex items-center justify-between gap-2 min-[400px]:gap-3 shadow-sm",
-                            isCurrent 
-                              ? "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/40 ring-1 ring-emerald-500/20 shadow-lg shadow-emerald-500/10" 
-                              : "bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800/60"
-                          )}
-                        >
-                          <div className="absolute top-0 right-0 w-24 h-full bg-emerald-500/[0.01] pointer-events-none group-hover:bg-emerald-500/[0.03] transition-colors" />
-
-                          {/* Left Column: Actions (Checkbox & Instant Play sound / Alarm status) */}
-                          <div className="flex items-center gap-1.5 min-[400px]:gap-3 shrink-0">
-                            {/* Done Worship Tracker Checkbox */}
-                            <button
-                              onClick={() => handleMarkAsDone(ar)}
-                              className={cn(
-                                "w-6 h-6 rounded-lg flex items-center justify-center border transition-all transform active:scale-90",
-                                isDone 
-                                  ? "bg-emerald-500 border-emerald-500 text-white" 
-                                  : "border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-transparent"
-                              )}
-                              title={isDone ? t('pt_done_title', 'تمت تأديتها بنجاح') : t('pt_mark_done', 'تحديد كمكتملة')}
-                            >
-                              <CheckCircle2 size={13} className="stroke-[3.5px] text-white" />
-                            </button>
-
-                            {/* Alert Bell Toggle (silent/alert sound per prayer) */}
-                            <button
-                              onClick={() => {
-                                const currentN = settings.prayerNotificationSettings || {};
-                                const currentVal = currentN[key] ?? true;
-                                updateSettings({
-                                  prayerNotificationSettings: {
-                                    ...currentN,
-                                    [key]: !currentVal
-                                  }
-                                });
-                              }}
-                              className={cn(
-                                "p-2 rounded-xl transition-all border transform active:scale-95",
-                                isAlertEnabled
-                                  ? "bg-amber-100/40 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/40 text-amber-600 dark:text-amber-400"
-                                  : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:text-rose-500"
-                              )}
-                              title={isAlertEnabled ? t('pt_alert_on', 'التنبيه مفعل (اضغط للكتم)') : t('pt_alert_off', 'التنبيه مكتوم (اضغط للتفعيل)')}
-                            >
-                              {isAlertEnabled ? <Bell size={13} /> : <BellOff size={13} />}
-                            </button>
-
-                            {/* Sound playback preview with smart frequency wave graphics */}
-                            <button
-                              onClick={() => handleTogglePlayAudio(targetSoundUrl, key)}
-                              className={cn(
-                                "p-2 rounded-xl border transition-all transform active:scale-95 flex items-center gap-1 text-[10px] font-black",
-                                activeAdhanId === key && isAdhanPlaying
-                                  ? "bg-emerald-600 border-emerald-500 text-white animate-pulse"
-                                  : "bg-slate-100 dark:bg-slate-800 border-indigo-200 dark:border-slate-700 text-teal-600 dark:text-teal-400 hover:bg-slate-200"
-                              )}
-                              title={t('pt_preview_adhan', 'استماع لتنبيه الأذان المقترح')}
-                            >
-                              <Volume2 size={13} />
-                              {activeAdhanId === key && isAdhanPlaying ? (
-                                <span className="flex items-center gap-0.5">
-                                  <span className="w-0.5 h-2 bg-white animate-bounce" style={{ animationDelay: '0.1s' }} />
-                                  <span className="w-0.5 h-3.5 bg-white animate-bounce" style={{ animationDelay: '0.3s' }} />
-                                  <span className="w-0.5 h-2.5 bg-white animate-bounce" style={{ animationDelay: '0.5s' }} />
-                                </span>
-                              ) : <span className="hidden min-[400px]:inline">{t('pt_test', 'اختبار')}</span>}
-                            </button>
-                          </div>
-
-                          {/* Center & Right portion: Prayer times label */}
-                          <div className="flex items-center gap-2 min-[400px]:gap-3 text-right min-w-0">
-                            {/* Alarm/Timings state */}
-                            <div>
-                              <div className="flex items-center gap-1.5 justify-end">
-                                <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-extrabold">
-                                  {key === 'Sunrise' ? t('pt_sunrise_tag', 'إشراقة') : t('pt_fard', 'فرض')}
-                                </span>
-                                <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                                  {pn(key)}
-                                </h4>
-                              </div>
-                              <span className="text-[10px] text-slate-400 font-bold block mt-0.5">
-                                {(settings.prayerOffsets?.[key] || 0) !== 0 
-                                  ? t('pt_offset_label', 'تعديل ({{offset}} د)', { offset: `${settings.prayerOffsets?.[key] > 0 ? '+' : ''}${settings.prayerOffsets?.[key]}` })
-                                  : t('pt_astronomical', 'مواقيت فلكية معتمدة')
-                                }
-                              </span>
-                            </div>
-
-                            {/* Large Calligraphic Clock Number & Icon */}
-                            <div className="flex items-center gap-3">
-                              <span className={cn(
-                                "text-xl min-[400px]:text-2xl sm:text-3xl font-black font-mono tracking-tighter shrink-0",
-                                isCurrent ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"
-                              )} dir="ltr">
-                                {data?.timings?.[key]?.split(' ')[0] || '--:--'}
-                              </span>
-                              {/* Visual theme icon */}
-                              <div className={cn(
-                                "p-2 rounded-xl hidden sm:flex",
-                                isCurrent 
-                                  ? "bg-emerald-500 text-white" 
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500"
-                              )}>
-                                {icon}
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-
                   {/* HIGH-CRAFT QIBLA COMPASS PANEL (Computed from Coordinates) */}
                   <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">
@@ -1760,6 +1586,127 @@ export const PrayerTimes: React.FC = () => {
               </div>
 
               <div className="p-6 space-y-6 overflow-y-auto custom-scrollbar text-start">
+                {/* City management: current city, search, GPS / network detection and saved cities */}
+                <div className="space-y-3">
+                  <CityManagementCard
+                    currentCityLabel={`${city || t('pt_unknown', 'غير معروف')}${listComma}${displayCountry(country) || t('pt_unknown', 'غير معروف')}`}
+                    sourceBadge={useGPS ? t('pt_loc_gps_badge', 'موقع دقيق ونشط عبر الـ GPS') : t('pt_loc_network_badge', 'موقع حدد تلقائياً عبر الشبكة')}
+                    detailLine={useGPS
+                      ? t('pt_gps_coords', 'إحداثيات الـ GPS: العرض ({{lat}})، الطول ({{lng}})', { lat: lat || '0', lng: lng || '0' })
+                      : t('pt_loc_saved', 'تم كشف التوقيت وحفظ إحداثيات ومواقيت موقعك بدقة عالية.')}
+                    savedCities={savedCities}
+                    activeCityId={savedCities.find(c => c.id === savedCityId(city, country) && c.lat === lat && c.lng === lng)?.id ?? null}
+                    isLocationLoading={locationMessage.type === 'loading'}
+                    formatCityCountry={(c) => c.country ? `${c.name}${listComma}${displayCountry(c.country)}` : c.name}
+                    labels={{
+                      title: t('p5p_city_section_title', 'الموقع والمدينة المحددة'),
+                      changeCity: t('p5p_add_change_city', 'إضافة أو تغيير مدينة'),
+                      currentCity: t('p5p_current_city', 'المدينة الحالية:'),
+                      gps: t('pt_precise_gps', 'الموقع الدقيق (GPS)'),
+                      network: t('pt_network_search', 'البحث بالشبكة (سريع)'),
+                      savedCities: t('p5p_saved_cities', 'المدن المحفوظة للتنقل السريع:'),
+                      deleteCity: t('p5p_delete_saved_city', 'حذف المدينة من المحفوظات'),
+                    }}
+                    onSearchCity={focusCitySearch}
+                    onDetectLocation={detectLocation}
+                    onSelectSavedCity={handleSelectSavedCity}
+                    onDeleteSavedCity={handleDeleteSavedCity}
+                  />
+                  {/* Manual Search Overrides & Autocomplete */}
+                  <div className="border border-slate-100 dark:border-slate-800/80 p-3.5 rounded-2xl space-y-3 dark:bg-slate-900/20">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-400 font-extrabold">{t('pt_smart_city_search', 'البحث الذكي عن أي مدينة أو قرية')}</span>
+                      <div className="h-[1px] flex-1 bg-slate-100 dark:bg-slate-800 mx-3" />
+                    </div>
+
+                    {/* Unified Autocomplete Input */}
+                    <div className="relative">
+                      <input
+                        ref={searchInputRef}
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => handleSearchInputChange(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2.5 ps-9 rounded-xl text-xs font-semibold outline-none text-start focus:border-emerald-500/50"
+                        placeholder={t('pt_city_placeholder', 'اكتب اسم المدينة هنا (مثال: الرباط، مكة)...')}
+                      />
+                      <Search size={14} className="absolute start-3 top-3.5 text-slate-400" />
+
+                      {searching && (
+                        <div className="absolute end-3 top-3.5">
+                          <span className="flex h-2 w-2 relative">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Autocomplete Results list */}
+                      {searchResults.length > 0 && (
+                        <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 z-50 max-h-56 overflow-y-auto">
+                          {searchResults.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleSelectCity(item)}
+                              className="w-full text-right px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between transition-colors cursor-pointer group"
+                            >
+                              <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold group-hover:text-emerald-500">
+                                {item.admin1 ? `${item.admin1}${listComma}` : ''}{displayCountry(item.country || '')}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <MapPin size={12} className="text-slate-400 group-hover:text-emerald-500" />
+                                <span className="text-xs font-bold text-slate-750 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                                  {item.name}
+                                </span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Small expandable form for specific custom overrides */}
+                    <details className="group">
+                      <summary className="text-[9px] text-slate-400 font-bold cursor-pointer hover:text-slate-650 dark:hover:text-slate-350 list-none flex items-center gap-1">
+                        <span className="transition-transform group-open:rotate-90">◀</span>
+                        {t('pt_manual_edit', 'تعديل يدوي للإحداثيات والنصوص')}
+                      </summary>
+                      <form onSubmit={handleSearch} className="space-y-3 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/40">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1 text-start">
+                            <label className="text-[8px] font-black uppercase text-slate-400 block pb-0.5">{t('pt_city', 'المدينة')}</label>
+                            <input 
+                              type="text" 
+                              value={cityInput} 
+                              onChange={(e) => setCityInput(e.target.value)} 
+                              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2 rounded-xl text-[11px] font-semibold outline-none text-right focus:border-emerald-500/30" 
+                              placeholder={t('pt_city_example', 'مثال: Rabat')} 
+                            />
+                          </div>
+                          <div className="space-y-1 text-start">
+                            <label className="text-[8px] font-black uppercase text-slate-400 block pb-0.5">{t('pt_country', 'الدولة')}</label>
+                            <input 
+                              type="text" 
+                              value={countryInput} 
+                              onChange={(e) => setCountryInput(e.target.value)} 
+                              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2 rounded-xl text-[11px] font-semibold outline-none text-right focus:border-emerald-500/30" 
+                              placeholder={t('pt_country_example', 'مثال: Morocco')} 
+                            />
+                          </div>
+                        </div>
+
+                        <button 
+                          type="submit" 
+                          className="w-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 py-2 rounded-xl transition cursor-pointer font-bold text-[10px] flex items-center justify-center gap-1"
+                        >
+                          <Search size={11} />
+                          {t('pt_confirm_manual', 'تأكيد المدخلات يدوياً')}
+                        </button>
+                      </form>
+                    </details>
+                  </div>
+                </div>
+
                 <div className="space-y-3">
                   <label className="text-[10px] font-black uppercase text-slate-400">{t('pt_input_mode', 'طريقة إدخال المواقيت')}</label>
                   <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
@@ -1786,165 +1733,6 @@ export const PrayerTimes: React.FC = () => {
 
                 {!settings.prayerManualMode ? (
                   <div className="space-y-4">
-                    {/* Live Location Status Card */}
-                    <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-500/5 dark:from-emerald-950/20 dark:via-slate-900/40 dark:to-slate-900/20 border border-emerald-500/25 dark:border-emerald-500/10 p-4.5 rounded-3xl shadow-[0_4px_20px_rgba(16,185,129,0.05)] text-start">
-                      <div className="absolute -top-6 -left-6 w-20 h-20 bg-emerald-500/15 rounded-full blur-xl pointer-events-none" />
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-1.5 flex-1 pr-1">
-                          <span className="inline-block text-[10px] font-black tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 dark:bg-emerald-500/5 px-2.5 py-0.5 rounded-full border border-emerald-500/20 mb-2">
-                            {useGPS ? t('pt_loc_gps_badge', 'موقع دقيق ونشط عبر الـ GPS') : t('pt_loc_network_badge', 'موقع حدد تلقائياً عبر الشبكة')}
-                          </span>
-                          
-                          <div>
-                            <span className="text-[10px] block font-extrabold text-slate-400">{t('pt_detected_city_country', 'المدينة والدولة المكتشفة:')}</span>
-                            <h4 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 mt-1 flex items-center gap-1.5 leading-none">
-                              <MapPin size={16} className="text-emerald-500 shrink-0" />
-                              <span>{city || t('pt_unknown', 'غير معروف')} ، {displayCountry(country) || t('pt_unknown', 'غير معروف')}</span>
-                            </h4>
-                          </div>
-
-                          <p className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold pt-2">
-                            {useGPS 
-                              ? t('pt_gps_coords', 'إحداثيات الـ GPS: العرض ({{lat}})، الطول ({{lng}})', { lat: lat || '0', lng: lng || '0' }) 
-                              : t('pt_loc_saved', 'تم كشف التوقيت وحفظ إحداثيات ومواقيت موقعك بدقة عالية.')
-                            }
-                          </p>
-                        </div>
-
-                        {/* Beautiful rotating compass visual on active */}
-                        <div className="p-3 bg-emerald-500/10 dark:bg-emerald-500/15 rounded-2xl text-emerald-600 dark:text-emerald-400 self-center">
-                          <Compass 
-                            size={22} 
-                            className={cn(locationMessage.type === 'loading' ? "animate-spin" : "animate-spin-slow")} 
-                            style={{ animationDuration: locationMessage.type === 'loading' ? '2s' : '12s' }} 
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Auto-detect methods trigger row */}
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase text-slate-400 block pb-0.5 text-right">{t('pt_smart_search_opts', 'خيارات البحث التلقائي الذكي')}</label>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <button 
-                          type="button"
-                          onClick={() => detectLocation('ip')}
-                          disabled={locationMessage.type === 'loading'}
-                          className="flex-1 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-100 border border-slate-200/60 dark:border-slate-700 py-3 rounded-2xl transition-all cursor-pointer font-black text-xs flex flex-col items-center justify-center gap-1.5 shadow-sm hover:shadow active:scale-95 disabled:opacity-50"
-                        >
-                          <span className="p-1.5 bg-emerald-500/10 rounded-lg text-emerald-600">
-                            <Globe size={14} />
-                          </span>
-                          <span className="text-[10px]">{t('pt_network_search', 'البحث بالشبكة (سريع)')}</span>
-                        </button>
-
-                        <button 
-                          type="button"
-                          onClick={() => detectLocation('gps')}
-                          disabled={locationMessage.type === 'loading'}
-                          className="flex-1 bg-slate-900 hover:bg-slate-805 dark:bg-slate-700 dark:hover:bg-slate-600 text-white py-3 rounded-2xl transition-all cursor-pointer font-black text-xs flex flex-col items-center justify-center gap-1.5 shadow-sm hover:shadow active:scale-95 disabled:opacity-50"
-                        >
-                          <span className="p-1.5 bg-white/10 rounded-lg text-teal-400">
-                            <Navigation size={14} className="animate-pulse" />
-                          </span>
-                          <span className="text-[10px]">{t('pt_precise_gps', 'الموقع الدقيق (GPS)')}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Manual Search Overrides & Autocomplete */}
-                    <div className="border border-slate-100 dark:border-slate-800/80 p-3.5 rounded-2xl space-y-3 dark:bg-slate-900/20">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-400 font-extrabold">{t('pt_smart_city_search', 'البحث الذكي عن أي مدينة أو قرية')}</span>
-                        <div className="h-[1px] flex-1 bg-slate-100 dark:bg-slate-800 mx-3" />
-                      </div>
-
-                      {/* Unified Autocomplete Input */}
-                      <div className="relative">
-                        <input 
-                          type="text" 
-                          value={searchQuery} 
-                          onChange={(e) => handleSearchInputChange(e.target.value)} 
-                          className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2.5 pr-9 rounded-xl text-xs font-semibold outline-none text-right focus:border-emerald-500/50" 
-                          placeholder={t('pt_city_placeholder', 'اكتب اسم المدينة هنا (مثال: الرباط، مكة)...')} 
-                        />
-                        <Search size={14} className="absolute right-3 top-3.5 text-slate-400" />
-                        
-                        {searching && (
-                          <div className="absolute left-3 top-3.5">
-                            <span className="flex h-2 w-2 relative">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Autocomplete Results list */}
-                        {searchResults.length > 0 && (
-                          <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 z-50 max-h-56 overflow-y-auto">
-                            {searchResults.map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => handleSelectCity(item)}
-                                className="w-full text-right px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between transition-colors cursor-pointer group"
-                              >
-                                <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold group-hover:text-emerald-500">
-                                  {item.admin1 ? `${item.admin1}${listComma}` : ''}{displayCountry(item.country || '')}
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  <MapPin size={12} className="text-slate-400 group-hover:text-emerald-500" />
-                                  <span className="text-xs font-bold text-slate-750 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                                    {item.name}
-                                  </span>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Small expandable form for specific custom overrides */}
-                      <details className="group">
-                        <summary className="text-[9px] text-slate-400 font-bold cursor-pointer hover:text-slate-650 dark:hover:text-slate-350 list-none flex items-center gap-1">
-                          <span className="transition-transform group-open:rotate-90">◀</span>
-                          {t('pt_manual_edit', 'تعديل يدوي للإحداثيات والنصوص')}
-                        </summary>
-                        <form onSubmit={handleSearch} className="space-y-3 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/40">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1 text-start">
-                              <label className="text-[8px] font-black uppercase text-slate-400 block pb-0.5">{t('pt_city', 'المدينة')}</label>
-                              <input 
-                                type="text" 
-                                value={cityInput} 
-                                onChange={(e) => setCityInput(e.target.value)} 
-                                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2 rounded-xl text-[11px] font-semibold outline-none text-right focus:border-emerald-500/30" 
-                                placeholder={t('pt_city_example', 'مثال: Rabat')} 
-                              />
-                            </div>
-                            <div className="space-y-1 text-start">
-                              <label className="text-[8px] font-black uppercase text-slate-400 block pb-0.5">{t('pt_country', 'الدولة')}</label>
-                              <input 
-                                type="text" 
-                                value={countryInput} 
-                                onChange={(e) => setCountryInput(e.target.value)} 
-                                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200/40 dark:border-slate-800 px-3 py-2 rounded-xl text-[11px] font-semibold outline-none text-right focus:border-emerald-500/30" 
-                                placeholder={t('pt_country_example', 'مثال: Morocco')} 
-                              />
-                            </div>
-                          </div>
-
-                          <button 
-                            type="submit" 
-                            className="w-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 py-2 rounded-xl transition cursor-pointer font-bold text-[10px] flex items-center justify-center gap-1"
-                          >
-                            <Search size={11} />
-                            {t('pt_confirm_manual', 'تأكيد المدخلات يدوياً')}
-                          </button>
-                        </form>
-                      </details>
-                    </div>
-                    
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase text-slate-400">{t('calc_method_label', 'طريقة الحساب الفلكي للمواقيت')}</label>
                       <select 

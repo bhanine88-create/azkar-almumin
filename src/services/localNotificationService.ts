@@ -8,6 +8,7 @@ import { calculatePrayerTimesForDate } from './prayerSchedule';
 import { AppSettings } from '../types';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from '../utils/storage';
 import { RandomDhikr, isRandomDhikrNativeAvailable, randomDhikrStyle } from './randomDhikrNative';
+import { normalizeCompleteDhikrText } from '../lib/dhikrText';
 import { reminderCardsOwnAdhkar, scheduleReminderCards } from './reminderCardNative';
 
 export const PRAYER_NAMES_AR: Record<string, string> = {
@@ -320,15 +321,17 @@ const RANDOM_SLOT_LIMIT = 1500;
 
 /**
  * Random dhikr is shown by the app's own native code rather than scheduled as a
- * notification: the client wants a silent card on screen for ten seconds, over
- * other apps when allowed, and nothing left behind in the shade. A single alarm
- * computes each next slot from a saved recurrence rule without expiring, so it
- * takes none of the MAX_SCHEDULED budget. The finite plan supports older APKs.
+ * notification: the client wants a silent card on screen for 11-24 seconds by
+ * the text's length, over other apps when allowed, and nothing left behind in
+ * the shade. A single alarm computes each next slot from a saved recurrence
+ * rule without expiring, so it takes none of the MAX_SCHEDULED budget. The finite plan supports older APKs.
  */
 async function syncRandomDhikr(settings: AppSettings): Promise<void> {
   if (!isRandomDhikrNativeAvailable()) return;
   try {
-    const list = settings.customRandomAdhkar || [];
+    // Whole texts, same order and length, so a slot picks the same dhikr here
+    // as in the in-app check (dhikrForSlot over settings.customRandomAdhkar).
+    const list = (settings.customRandomAdhkar || []).map(normalizeCompleteDhikrText);
     const type = settings.randomAdhkarNotificationType || 'both';
     if (!settings.notificationsEnabled || !settings.randomAdhkarEnabled || list.length === 0 || type === 'banner') {
       await RandomDhikr.cancel();

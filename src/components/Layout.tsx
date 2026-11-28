@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useScroll, useTransform, useMotionValue, useDr
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { useAppContext } from '../AppContext';
-import { cn, getLevelRank, triggerSafeNotification, triggerHaptic } from '../lib/utils';
+import { cn, getLevelRank, triggerSafeNotification, triggerHaptic, normalizeCompleteDhikrText, randomDhikrDisplayMs } from '../lib/utils';
 import { useTranslation } from '../i18n';
 import { AppIcon } from './ui/AppIcon';
 import { Sprout } from 'lucide-react';
@@ -318,17 +318,20 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
   // Random Adhkar Banner triggered by PrayerNotificationManager
   useEffect(() => {
     if (settings._triggerRandomText) {
-      setRandomDhikr({ text: settings._triggerRandomText, id: Date.now() });
+      // Always the whole formula, even from a list saved with cut-short texts.
+      const text = normalizeCompleteDhikrText(settings._triggerRandomText);
+      if (text) setRandomDhikr({ text, id: Date.now() });
       updateSettings({ _triggerRandomText: undefined });
     }
   }, [settings._triggerRandomText, updateSettings]);
 
-  // Hidden after ten seconds, like the native card shown while the app is
-  // closed. Timed from the card itself: clearing the trigger above re-runs that
-  // effect, which used to cancel the timer and leave the card up for good.
+  // Hidden after 11-24 s by the text's length, like the native card shown
+  // while the app is closed. Timed from the card itself: clearing the trigger
+  // above re-runs that effect, which used to cancel the timer and leave the
+  // card up for good.
   useEffect(() => {
     if (!randomDhikr) return;
-    const timer = setTimeout(() => setRandomDhikr(null), 10000);
+    const timer = setTimeout(() => setRandomDhikr(null), randomDhikrDisplayMs(randomDhikr.text));
     return () => clearTimeout(timer);
   }, [randomDhikr]);
 
@@ -783,7 +786,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
           <motion.div
             {...(() => {
               const anim = settings.randomAdhkarAnimation || 'slide';
-              const pos = settings.randomAdhkarPosition || 'top-left';
+              const pos = settings.randomAdhkarPosition || 'top-center';
               const isBottom = pos.includes('bottom');
               const isLeft = pos.includes('left');
               const isRight = pos.includes('right');
@@ -840,22 +843,32 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
             className={cn(
               "fixed z-[70] flex pointer-events-none perspective-1000",
               (() => {
-                const pos = settings.randomAdhkarPosition || 'top-left';
+                const pos = settings.randomAdhkarPosition || 'top-center';
                 switch (pos) {
-                  case 'top-left': return "top-2 left-2 justify-start";
-                  case 'top-right': return "top-2 right-2 justify-end";
-                  case 'bottom-center': return "bottom-[84px] left-0 right-0 justify-center px-4";
-                  case 'bottom-left': return "bottom-[84px] left-2 justify-start";
-                  case 'bottom-right': return "bottom-[84px] right-2 justify-end";
-                  case 'center': return "top-0 bottom-0 left-0 right-0 items-center justify-center px-4";
+                  case 'top-left': return "top-2.5 left-2.5 justify-start";
+                  case 'top-right': return "top-2.5 right-2.5 justify-end";
+                  case 'bottom-center': return "bottom-[84px] inset-x-0 justify-center px-3";
+                  case 'bottom-left': return "bottom-[84px] left-2.5 justify-start";
+                  case 'bottom-right': return "bottom-[84px] right-2.5 justify-end";
+                  case 'center': return "inset-0 items-center justify-center px-4";
                   case 'top-center':
-                  default: return "top-2 left-0 right-0 justify-center px-4";
+                  default: return "top-2.5 inset-x-0 justify-center px-3";
                 }
               })()
             )}
           >
-            <div 
-              className="relative group pointer-events-auto max-w-[250px] w-full"
+            {/* Wraps the text (w-fit) between a minimum and a maximum width, and
+                grows in height with the dhikr instead of cutting it. */}
+            <div
+              className={cn(
+                "relative group pointer-events-auto w-fit",
+                (() => {
+                  const pos = settings.randomAdhkarPosition || 'top-center';
+                  if (pos === 'center') return "mx-auto min-w-[200px] max-w-[min(315px,calc(100vw-2.5rem))] sm:max-w-[350px]";
+                  if (pos.includes('center')) return "mx-auto min-w-[180px] max-w-[min(295px,calc(100vw-2.5rem))] sm:max-w-[330px]";
+                  return "min-w-[180px] max-w-[min(295px,calc(100vw-2rem))] sm:max-w-[330px]";
+                })()
+              )}
               style={{ perspective: '1000px' }}
             >
               {/* Theme-based Background & Glow */}
@@ -890,25 +903,28 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                 // If it's a light background theme, text and close buttons need to be dark
                 const lightThemes = ['clay-brown', 'yellow-dark', 'cyan-dark', 'pink-burgundy', 'mint-navy', 'orange-navy', 'matcha-forest', 'lavender-plum', 'crimson-sand', 'frost-slate'];
                 const isDarkTheme = !lightThemes.includes(theme);
+                // Never cut: the card grows in height, and long duas step the
+                // font down gently so they stay on a few lines.
+                const textLength = randomDhikr.text.length;
 
                 return (
                   <>
                     {/* Glow Effect */}
-                    <div 
+                    <div
                       className={cn("absolute -inset-1 rounded-2xl blur-xl opacity-30 animate-pulse", cardTheme.glow)}
                     />
-                    
-                    <div 
-                      className={cn("relative shadow-[0_15px_40px_rgba(0,0,0,0.6)] rounded-[1.2rem] py-3 px-4 border border-white/10 flex flex-col items-center text-center gap-1 overflow-hidden", cardTheme.bg)}
+
+                    <div
+                      className={cn("relative h-auto shadow-[0_12px_32px_rgba(0,0,0,0.45)] rounded-[1.25rem] pt-2.5 pb-3 px-3.5 sm:px-4 border border-white/10 flex flex-col items-center text-center gap-1 overflow-hidden", cardTheme.bg)}
                     >
                       {/* Decorative Background Elements */}
-                      <div className={cn("absolute -right-8 -top-8 w-20 h-20 rounded-full opacity-10 blur-2xl", cardTheme.glow)} />
-                      
+                      <div className={cn("absolute -right-8 -top-8 w-20 h-20 rounded-full opacity-10 blur-2xl pointer-events-none", cardTheme.glow)} />
+
                       {/* Content Section - Centered */}
-                      <div className="w-full pt-0.5">
-                        <p 
+                      <div className="w-full pt-0.5 flex flex-col items-center">
+                        <p
                           className={cn(
-                            "text-[9px] font-black uppercase tracking-[0.15em] mb-1 drop-shadow-[0_0_5px_rgba(255,255,255,0.3)]",
+                            "text-[9px] font-black uppercase tracking-[0.15em] mb-1 px-5 drop-shadow-[0_0_5px_rgba(255,255,255,0.3)]",
                             isDarkTheme ? "text-white" : "text-slate-900"
                           )}
                         >
@@ -916,7 +932,15 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                         </p>
                         {/* Bright Yellow Line */}
                         <div className="h-0.5 w-12 bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.6)] mx-auto mb-1.5 rounded-full" />
-                        <p className={cn("text-[13px] font-bold leading-tight px-1 drop-shadow-md", cardTheme.text)}>
+                        <p
+                          dir="auto"
+                          className={cn(
+                            "w-full h-auto whitespace-normal break-words font-bold leading-[1.7] text-center px-0.5 drop-shadow-md",
+                            textLength > 120 ? "text-xs sm:text-[13px]" : textLength > 70 ? "text-[13px] sm:text-sm" : "text-sm sm:text-[15px]",
+                            cardTheme.text
+                          )}
+                          style={{ overflowWrap: 'break-word' }}
+                        >
                           {randomDhikr.text}
                         </p>
                       </div>

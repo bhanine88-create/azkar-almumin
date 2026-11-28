@@ -27,7 +27,7 @@ public class RandomDhikrAlarmReceiver extends BroadcastReceiver {
             return;
         }
         // A receiver has a short execution budget: release it after adding the
-        // window rather than holding goAsync() for the card's full ten seconds.
+        // window rather than holding goAsync() for the card's 11-24 seconds.
         RandomDhikrPopup.show(app, text, style, () -> {});
         result.finish();
     }

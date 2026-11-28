@@ -27,6 +27,8 @@ import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { cn } from '../lib/utils';
 import { useSmartNavigation } from '../lib/navigation';
+import { SUPPORT_EMAIL, openSupportEmail } from '../config/contact';
+import { SupportEmailCard } from './SupportEmailCard';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
 
 export type ContactCategory = 'bug' | 'suggestion' | 'inquiry' | 'appreciation';
@@ -123,8 +125,8 @@ ${includeSystemInfo ? `--- معلومات النظام ---
 
   const handleOpenMailClient = () => {
     const catTitle = category === 'bug' ? 'إبلاغ عن عطل' : category === 'suggestion' ? 'اقتراح جديد' : category === 'inquiry' ? 'استفسار' : 'رسالة تقدير';
-    const mailSubject = encodeURIComponent(`[تطبيق أذكار المؤمن] ${catTitle}: ${subject || 'ملاحظة جديدة'}`);
-    const mailBody = encodeURIComponent(`الاسم: ${name}
+    const mailSubject = `[تطبيق أذكار المؤمن] ${catTitle}: ${subject || 'ملاحظة جديدة'}`;
+    const mailBody = `الاسم: ${name}
 البريد: ${email}
 التصنيف: ${catTitle}
 الأهمية: ${priority}
@@ -132,9 +134,10 @@ ${includeSystemInfo ? `--- معلومات النظام ---
 نص الرسالة:
 ${message}
 
-${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nالتطبيق: ${systemInfo.appVersion}\nالمتصفح/النظام: ${systemInfo.userAgent}\nالشاشة: ${systemInfo.screenSize}` : ''}`);
+${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nالتطبيق: ${systemInfo.appVersion}\nالمتصفح/النظام: ${systemInfo.userAgent}\nالشاشة: ${systemInfo.screenSize}` : ''}`;
 
-    window.open(`mailto:support@zad-believer.app?subject=${mailSubject}&body=${mailBody}`, '_blank', 'noopener,noreferrer');
+    // Subject and body are URI-encoded by supportMailtoUrl.
+    openSupportEmail(mailSubject, mailBody);
   };
 
   const faqs: FAQItem[] = [
@@ -203,10 +206,15 @@ ${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nا�
           </div>
         </motion.div>
 
+        {/* Official support address, in full, with a copy button */}
+        <SupportEmailCard
+          description={t('p5r_support_email_desc', 'راسلنا مباشرة على هذا العنوان، أو انسخه لاستخدامه في تطبيق البريد الذي تفضّله.')}
+        />
+
         {/* Quick Contact Buttons */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          <button 
-            onClick={() => window.open('mailto:support@zad-believer.app', '_blank', 'noopener,noreferrer')}
+          <button
+            onClick={() => openSupportEmail()}
             className={cn(
               "flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 shadow-sm transition-all group",
               isRtl ? "text-right" : "text-left"
@@ -217,7 +225,7 @@ ${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nا�
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{t('direct_email', 'البريد المباشر')}</div>
-              <div className="text-[9px] text-slate-400 truncate">support@zad...</div>
+              <div dir="ltr" className="text-[9px] text-slate-400 break-all">{SUPPORT_EMAIL}</div>
             </div>
           </button>
 
@@ -233,7 +241,7 @@ ${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nا�
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{t('support_telegram', 'الدعم عبر تلغرام')}</div>
-              <div className="text-[9px] text-slate-400 truncate">@ZadSupportBot</div>
+              <div className="text-[9px] text-slate-400 truncate"><bdi dir="ltr">@ZadSupportBot</bdi></div>
             </div>
           </button>
 

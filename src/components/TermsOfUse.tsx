@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { AccountDeletionModal } from './AccountDeletionModal';
 import { PermissionsExplainerModal } from './PermissionsExplainerModal';
+import { SupportEmailCard } from './SupportEmailCard';
 import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 
@@ -238,6 +239,12 @@ export const TermsOfUse: React.FC = () => {
             ))}
           </motion.div>
         </div>
+
+        {/* Privacy and support contact */}
+        <SupportEmailCard
+          title={t('p5r_privacy_contact_title', 'التواصل بشأن الخصوصية والدعم')}
+          description={t('p5r_privacy_contact_desc', 'لأي استفسار عن الخصوصية أو شروط الاستخدام، أو لطلب حذف بياناتك أو الحصول على الدعم الفني، راسلنا على:')}
+        />
 
         {/* Accept Button */}
         <motion.div 

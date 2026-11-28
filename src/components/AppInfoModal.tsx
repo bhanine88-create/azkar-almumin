@@ -1,11 +1,12 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Share2, Star, Facebook, Instagram, Twitter, Shield, Heart, Send } from 'lucide-react';
+import { X, Share2, Star, Facebook, Instagram, Twitter, Shield, Heart, Send, Mail } from 'lucide-react';
 import { AppIcon } from './ui/AppIcon';
 import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 import { shareContent } from '../lib/utils';
 import { GOOGLE_PLAY_URL, openGooglePlay } from '../lib/appLinks';
+import { SUPPORT_EMAIL, supportMailtoUrl } from '../config/contact';
 
 interface AppInfoModalProps {
   isOpen: boolean;
@@ -44,7 +45,7 @@ export const AppInfoModal: React.FC<AppInfoModalProps> = ({ isOpen, onClose }) =
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vw] max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl z-[101] overflow-hidden"
+            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vw] max-w-sm max-h-[90vh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-3xl shadow-2xl z-[101]"
             dir={isRtl ? 'rtl' : 'ltr'}
           >
             {/* Header / Banner */}
@@ -124,7 +125,25 @@ export const AppInfoModal: React.FC<AppInfoModalProps> = ({ isOpen, onClose }) =
                   </a>
                 </div>
               </div>
-              
+
+              {/* Support and privacy contact */}
+              <a
+                href={supportMailtoUrl()}
+                className="mt-5 w-full flex items-center gap-3 p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-800/40 border border-emerald-200/80 dark:border-emerald-800/50 transition-colors"
+              >
+                <span className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Mail size={17} />
+                </span>
+                <span className={`min-w-0 flex-1 ${isRtl ? 'text-right' : 'text-left'}`}>
+                  <span className="block text-xs font-black text-slate-950 dark:text-emerald-100">
+                    {t('p5r_support_privacy_contact', 'للدعم الفني واستفسارات الخصوصية')}
+                  </span>
+                  <span dir="ltr" className="block text-xs font-bold text-emerald-700 dark:text-emerald-300 break-all mt-0.5">
+                    {SUPPORT_EMAIL}
+                  </span>
+                </span>
+              </a>
+
               <div className="mt-6 flex items-center justify-center gap-1.5 text-xs font-bold text-slate-950 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 px-4 py-1.5 rounded-full border border-slate-200/80 dark:border-slate-700 shadow-sm">
                 <Shield size={13} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{t('safe_no_ads', 'تطبيق آمن - بدون إعلانات')}</span>

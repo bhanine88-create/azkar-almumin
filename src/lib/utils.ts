@@ -6,6 +6,9 @@ import { twMerge } from 'tailwind-merge';
 import moment from 'moment-hijri';
 import { prepareAppShare } from './appLinks';
 
+// Random dhikr texts: complete cut-short formulas; card time by length.
+export { normalizeCompleteDhikrText, completeDhikrList, randomDhikrDisplayMs } from './dhikrText';
+
 // Set locale to Arabic for moment
 moment.locale('ar-SA');
 
@@ -93,6 +96,10 @@ export function getGregorianDate(date: Date = new Date(), lang: string = 'ar') {
   const locale = getLocaleCode(lang);
   return new Intl.DateTimeFormat(locale, {
     calendar: 'gregory',
+    // getHijriDate prints Western digits; in Arabic and Urdu Intl would give
+    // Arabic-Indic ones, so the two dates shown side by side used two
+    // different number styles.
+    ...(lang === 'ar' || lang === 'ur' ? { numberingSystem: 'latn' } : {}),
     day: 'numeric',
     month: 'long',
     year: 'numeric'

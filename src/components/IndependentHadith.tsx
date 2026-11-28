@@ -1,31 +1,28 @@
 import { useTranslation } from '../i18n';
 import { BackButton } from './ui/BackButton';
 import { AppIcon } from './ui/AppIcon';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppContext } from '../AppContext';
-import { 
-  ChevronRight, 
+import {
+  ChevronRight,
   ChevronLeft,
-  BookOpen, 
-  ChevronDown, 
-  Search, 
-  Download, 
-  Share2, 
-  Volume2, 
-  Pause, 
-  Check, 
-  Settings2, 
-  Plus, 
-  Minus, 
-  Loader2, 
+  BookOpen,
+  ChevronDown,
+  Download,
+  Share2,
+  Check,
+  Settings2,
+  Plus,
+  Minus,
+  Loader2,
   Sparkles,
   Star,
   Eye,
   EyeOff,
   Type,
-  FileText,
-  Sliders,
+  AlignJustify,
   SlidersHorizontal,
   Layers,
   Square,
@@ -33,14 +30,16 @@ import {
   Magnet,
   X
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { hadithCollections } from '../data/hadithCollection';
-import { cn, copyTextToClipboard, shareContent, triggerHaptic } from '../lib/utils';
+import { DEFAULT_WISDOM_HADITHS, WisdomHadith } from './hadithWisdomData';
+import { cn, shareContent, triggerHaptic } from '../lib/utils';
 import { GOOGLE_PLAY_URL } from '../lib/appLinks';
 import { useChallengeTracker } from '../hooks/useChallengeTracker';
 import { useSmartNavigation } from "../lib/navigation";
 import { toPng } from 'html-to-image';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
+import { useAndroidBackClose } from '../hooks/useAndroidBackClose';
 
 
 const themeStyles: Record<string, { bg: string; text: string; textDark: string; border: string; gradient: string; accent: string; }> = {
@@ -148,9 +147,18 @@ const getHadithFontFamily = (font: string) => {
   return `"${font}", 'Amiri', 'Scheherazade New', 'Tajawal', 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif`;
 };
 
+type LineSpacing = 'tight' | 'normal' | 'relaxed' | 'loose';
+const LINE_SPACING_VALUES: Record<LineSpacing, number> = { tight: 1.6, normal: 1.95, relaxed: 2.25, loose: 2.55 };
+
+type WisdomFilter = 'all' | 'tongue' | 'patience';
+
+const isWisdomHadithList = (value: unknown): value is WisdomHadith[] =>
+  Array.isArray(value) && value.length > 0 &&
+  value.every((h: any) => h && typeof h.text === 'string' && typeof h.title === 'string' && (h.category === 'tongue' || h.category === 'patience'));
+
 export const IndependentHadith: React.FC = () => {
   const { settings, updateSettings } = useAppContext();
-  const { t } = useTranslation(settings?.appLanguage);
+  const { t, isRtl } = useTranslation(settings?.appLanguage);
   const { navigate, goBack } = useSmartNavigation();
   const { categoryId: rawCategoryId } = useParams();
   const categoryId = rawCategoryId || 'daily';
@@ -192,18 +200,35 @@ export const IndependentHadith: React.FC = () => {
   };
 
   const [hadithCopiedId, setHadithCopiedId] = useState<number | string | null>(null);
-  const [hadithPlayingId, setHadithPlayingId] = useState<number | string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [isFontDropdownOpen, setIsFontDropdownOpen] = useState(false);
+  useAndroidBackClose(showSettings, () => setShowSettings(false));
 
-  // Smart and interactive customizable states
-  const [speechRate, setSpeechRate] = useState<number>(() => {
-    const saved = safeLocalStorageGetItem('hadith-speech-rate');
-    return saved ? parseFloat(saved) : 1.0;
+  // Line spacing of the hadith text (replaces the old recitation speed setting).
+  const [lineSpacing, setLineSpacing] = useState<LineSpacing>(() => {
+    const saved = safeLocalStorageGetItem('hadith-line-height');
+    return saved === 'tight' || saved === 'normal' || saved === 'relaxed' || saved === 'loose' ? saved : 'normal';
   });
 
-  const isRtl = settings.appLanguage !== 'en' && settings.appLanguage !== 'fr';
+  const handleUpdateLineSpacing = (spacing: LineSpacing) => {
+    triggerHaptic('light');
+    setLineSpacing(spacing);
+    safeLocalStorageSetItem('hadith-line-height', spacing);
+  };
+
+  const lineSpacingValue = LINE_SPACING_VALUES[lineSpacing];
+
+  // Settings modal closes on Escape.
+  useEffect(() => {
+    if (!showSettings) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSettings(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSettings]);
+
   const [slideDirection, setSlideDirection] = useState<'forward' | 'backward'>('forward');
 
   const [showExplanation, setShowExplanation] = useState<boolean>(() => {
@@ -230,11 +255,6 @@ export const IndependentHadith: React.FC = () => {
   const [fontWeight, setFontWeight] = useState<'normal' | 'semibold' | 'bold' | 'extrabold'>(() => {
     return (safeLocalStorageGetItem('hadith-font-weight') as any) || 'extrabold';
   });
-
-  const handleUpdateSpeechRate = (rate: number) => {
-    setSpeechRate(rate);
-    safeLocalStorageSetItem('hadith-speech-rate', String(rate));
-  };
 
   const handleToggleExplanation = () => {
     setShowExplanation(prev => {
@@ -268,57 +288,44 @@ export const IndependentHadith: React.FC = () => {
     }
   });
 
-  // States for fetching extra hadiths (Tongue Evils & Patience)
-  const [apiHadiths, setApiHadiths] = useState<any[]>([]);
-  const [apiLoading, setApiLoading] = useState<boolean>(false);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [sliderIndex, setSliderIndex] = useState<number>(0);
-  const [sliderAutoplay, setSliderAutoplay] = useState<boolean>(true);
-  const [filterCategory, setFilterCategory] = useState<string>('all'); // 'all' | 'tongue' | 'patience'
-
-  React.useEffect(() => {
-    if (categoryId === 'fadael') {
-      setApiLoading(true);
-      fetch('/api/hadiths/tongue-and-patience')
-        .then(res => {
-          if (!res.ok) throw new Error(t('ih_err_fetch', 'فشل جلب الأحاديث الإضافية'));
-          return res.json();
-        })
-        .then(res => {
-          if (res.status === 'success' && Array.isArray(res.data)) {
-            setApiHadiths(res.data);
-          } else {
-            throw new Error(t('ih_err_format', 'تنسيق البيانات غير صحيح'));
-          }
-          setApiLoading(false);
-        })
-        .catch(err => {
-          console.error(err);
-          setApiError(err.message || t('error_loading_data', 'حدث خطأ أثناء تحميل البيانات'));
-          setApiLoading(false);
-        });
+  // «رياض الحكمة» (tongue evils & patience) is a tab of fadael. Built-in/cached data shows
+  // instantly; the web API only refreshes it when reachable.
+  const [apiHadiths, setApiHadiths] = useState<WisdomHadith[]>(() => {
+    try {
+      const cached = safeLocalStorageGetItem('hadith_fadael_wisdom_cache');
+      const parsed = cached ? JSON.parse(cached) : null;
+      if (isWisdomHadithList(parsed)) return parsed;
+    } catch {
+      // fall back to the built-in set
     }
+    return DEFAULT_WISDOM_HADITHS;
+  });
+  const [filterCategory, setFilterCategory] = useState<WisdomFilter>('all');
+
+  useEffect(() => {
+    if (categoryId !== 'fadael') return;
+    let cancelled = false;
+    fetch('/api/hadiths/tongue-and-patience')
+      .then(res => {
+        if (!res.ok) throw new Error('failed');
+        return res.json();
+      })
+      .then(res => {
+        if (cancelled || res?.status !== 'success' || !isWisdomHadithList(res.data)) return;
+        setApiHadiths(res.data);
+        safeLocalStorageSetItem('hadith_fadael_wisdom_cache', JSON.stringify(res.data));
+      })
+      .catch(() => {
+        // Offline / inside the app: keep the built-in or cached set.
+      });
+    return () => { cancelled = true; };
   }, [categoryId]);
 
-  React.useEffect(() => {
-    if (sliderAutoplay && apiHadiths.length > 0 && categoryId === 'fadael') {
-      const filteredCount = filterCategory === 'all' 
-        ? apiHadiths.length 
-        : apiHadiths.filter((h: any) => h.category === filterCategory).length;
-        
-      if (filteredCount <= 1) return;
-      
-      const interval = setInterval(() => {
-        setSliderIndex(prev => (prev + 1) % filteredCount);
-      }, 7000); // changes every 7 seconds
-      
-      return () => clearInterval(interval);
-    }
-  }, [sliderAutoplay, apiHadiths, filterCategory, categoryId]);
-
-  const handleCategoryFilter = (cat: string) => {
+  const handleCategoryFilter = (cat: WisdomFilter) => {
+    triggerHaptic('light');
     setFilterCategory(cat);
-    setSliderIndex(0);
+    setExpandedId(null);
+    setFocusIndex(0);
   };
 
   const toggleFavorite = (uniqueId: string) => {
@@ -340,33 +347,6 @@ export const IndependentHadith: React.FC = () => {
       safeLocalStorageSetItem('hadith-font-size', String(newVal));
       return newVal;
     });
-  };
-
-  const handleSpeakHadith = (text: string, id: string | number) => {
-    if ('speechSynthesis' in window) {
-      if (hadithPlayingId === id) {
-        window.speechSynthesis.cancel();
-        setHadithPlayingId(null);
-      } else {
-        window.speechSynthesis.cancel();
-        const cleanText = text.replace(/["“”«»()]/g, '');
-        const utterance = new SpeechSynthesisUtterance(`قال رسول الله صلى الله عليه وسلم: ${cleanText}`);
-        utterance.lang = 'ar-SA';
-        utterance.rate = speechRate;
-        
-        const voices = window.speechSynthesis.getVoices();
-        const arabicVoice = voices.find(v => v.lang.startsWith('ar')) || voices[0];
-        if (arabicVoice) {
-          utterance.voice = arabicVoice;
-        }
-
-        utterance.onend = () => setHadithPlayingId(null);
-        utterance.onerror = () => setHadithPlayingId(null);
-
-        setHadithPlayingId(id);
-        window.speechSynthesis.speak(utterance);
-      }
-    }
   };
 
   const handleDownload = async (elementId: string, filename: string) => {
@@ -400,14 +380,6 @@ export const IndependentHadith: React.FC = () => {
     }
   };
 
-  React.useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
-
   const staticData = categoryId && hadithCollections[categoryId] ? hadithCollections[categoryId] : null;
   
   // Use localStorage cache to guarantee instant offline loading
@@ -437,13 +409,45 @@ export const IndependentHadith: React.FC = () => {
     }
   }, [categoryId, updateSpecificChallenge]);
 
-  if (!data) return <div className="text-center mt-10">{t('section_not_available', 'القسم غير متوفر حالياً')}</div>;
+  const wisdomCounts = React.useMemo(() => ({
+    all: apiHadiths.length,
+    tongue: apiHadiths.filter(h => h.category === 'tongue').length,
+    patience: apiHadiths.filter(h => h.category === 'patience').length,
+  }), [apiHadiths]);
 
-  const isGrouped = !(!data.subCategories);
-  
+  // Sub-category tabs; on fadael the «رياض الحكمة» set is merged in as one more tab.
+  const subCategoriesMap = React.useMemo<Record<string, any> | null>(() => {
+    if (!data?.subCategories) return null;
+    if (categoryId !== 'fadael') return data.subCategories;
+
+    const wisdomItems = apiHadiths
+      .filter(h => filterCategory === 'all' || h.category === filterCategory)
+      .map(h => ({
+        id: `wisdom_${h.id}`,
+        displayNumber: h.id,
+        // Keeps favourites saved from the former standalone wisdom slider.
+        favoriteId: `fadael_api_${h.id}`,
+        title: h.title,
+        subtitle: `${h.category === 'tongue' ? t('tongue_evils', h.categoryLabel) : t('degrees_of_patience', h.categoryLabel)}${h.source ? ` · ${h.source}` : ''}`,
+        text: h.text,
+        explanation: h.explanation,
+      }));
+
+    return {
+      ...data.subCategories,
+      wisdom: {
+        title: t('p5h_wisdom_tab', 'رياض الحكمة'),
+        totalCount: apiHadiths.length,
+        items: wisdomItems,
+      },
+    };
+  }, [data, categoryId, apiHadiths, filterCategory, t]);
+
+  const isGrouped = Boolean(subCategoriesMap);
+
   // Synchronously compute the valid active tab to prevent empty state flashes
-  const currentTab = isGrouped 
-    ? (activeTab && data.subCategories[activeTab] ? activeTab : Object.keys(data.subCategories)[0]) 
+  const currentTab = subCategoriesMap
+    ? (activeTab && subCategoriesMap[activeTab] ? activeTab : Object.keys(subCategoriesMap)[0])
     : '';
 
   // Still update the state if it's out of sync
@@ -453,8 +457,8 @@ export const IndependentHadith: React.FC = () => {
     }
   }, [isGrouped, activeTab, currentTab]);
 
-  const activeData = isGrouped ? data.subCategories[currentTab] : data;
-  const items = activeData.items || [];
+  const activeData = subCategoriesMap ? subCategoriesMap[currentTab] : data;
+  const items: any[] = activeData?.items || [];
   
   // Safely clamp focusIndex
   React.useEffect(() => {
@@ -521,14 +525,19 @@ export const IndependentHadith: React.FC = () => {
     if (!main) return;
     const previous = main.style.scrollSnapType;
     const previousPadding = main.style.scrollPaddingTop;
-    const enabled = snapScrolling && readingMode !== 'focus' && !showSettings;
+    // Settings now open in a fixed portal modal, so the snap setup no longer depends on them.
+    const enabled = snapScrolling && readingMode !== 'focus';
     main.style.scrollSnapType = enabled ? 'y proximity' : '';
     const measure = () => { if (enabled) main.style.scrollPaddingTop = `${(stickyHeaderRef.current?.getBoundingClientRect().height || 0) + 8}px`; };
     measure();
     const observer = new ResizeObserver(measure);
     if (enabled && stickyHeaderRef.current) observer.observe(stickyHeaderRef.current);
     return () => { observer.disconnect(); main.style.scrollSnapType = previous; main.style.scrollPaddingTop = previousPadding; };
-  }, [snapScrolling, readingMode, showSettings]);
+    // `data` is a dependency because the guard below renders no container until it exists.
+  }, [snapScrolling, readingMode, data]);
+
+  // Every hook is above this guard (hooks order must not change between renders).
+  if (!data) return <div className="text-center mt-10">{t('section_not_available', 'القسم غير متوفر حالياً')}</div>;
 
   const activeThemeKey = userTheme || data.theme;
   const currentTheme = themeStyles[activeThemeKey] || themeStyles['blue'];
@@ -556,7 +565,7 @@ export const IndependentHadith: React.FC = () => {
       {/* Phones: header and cards share one hairline, even 3px margin to the screen edges. */}
       <div className="relative z-10 space-y-4 px-[3px] sm:px-5 md:px-6 max-w-5xl mx-auto">
         {/* Sticky Header Container - Title and Category Tabs remain fixed when scrolling */}
-        <div ref={stickyHeaderRef} className={cn("z-40 pt-1 sm:pt-2 pb-1 bg-white/85 dark:bg-slate-900/90 backdrop-blur-xl transition-all duration-300", !showSettings && "sticky top-0")}>
+        <div ref={stickyHeaderRef} className="sticky top-0 z-40 pt-1 sm:pt-2 pb-1 bg-white/85 dark:bg-slate-900/90 backdrop-blur-xl transition-all duration-300">
           <div 
             className={cn(
               "relative overflow-hidden rounded-2xl p-3.5 sm:p-4 shadow-xl transition-all duration-300 border border-white/20 flex flex-col gap-2.5",
@@ -629,733 +638,91 @@ export const IndependentHadith: React.FC = () => {
               })}
             </div>
 
-            {/* Sticky Sub-categories Tabs if grouped */}
-            {isGrouped && (
-              <div className="relative z-10 flex items-center gap-1.5 overflow-x-auto hide-scrollbar pt-1.5 border-t border-white/10">
-                {Object.keys(data.subCategories).map((key) => {
-                  const isActive = currentTab === key;
-                  const subItemCount = data.subCategories[key]?.items?.length || 0;
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setActiveTab(key);
-                        setExpandedId(null);
-                        setFocusIndex(0);
-                      }}
-                      className={cn(
-                        "px-3 py-1 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 shrink-0 border whitespace-nowrap cursor-pointer flex items-center gap-1.5",
-                        isActive
-                          ? "bg-amber-400 text-slate-950 border-amber-300 font-black shadow-sm"
-                          : "bg-black/20 text-white/85 border-white/10 hover:bg-black/35 hover:text-white"
-                      )}
-                    >
-                      {isActive && <Sparkles size={12} className="text-slate-950 fill-slate-950" />}
-                      <span>{t(`ih_sub_${categoryId}_${key}`, data.subCategories[key].title)}</span>
-                      <span className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold",
-                        isActive ? "bg-slate-950/20 text-slate-950" : "bg-white/15 text-white/80"
-                      )}>
-                        {subItemCount}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-          {/* Collapsible settings workspace */}
-          <AnimatePresence>
-            {showSettings && (
-              <motion.div
-                initial={{ height: 0, opacity: 0, marginTop: 0 }}
-                animate={{ height: 'auto', opacity: 1, marginTop: 16 }}
-                exit={{ height: 0, opacity: 0, marginTop: 0 }}
-                className="overflow-hidden relative z-10 w-full"
-              >
-                <div className="bg-white/10 dark:bg-black/30 backdrop-blur-xl p-5 sm:p-6 rounded-[2rem] border border-white/20 space-y-6 shadow-2xl">
-                  {/* Title of settings with elegant badge */}
-                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-white/15 border border-white/10 text-amber-300">
-                        <Sliders size={16} className="animate-pulse" />
-                      </div>
-                      <span className="text-sm font-black text-white">{t('customize_reading_niche', 'تخصيص محراب القراءة والتدبر:')}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black tracking-widest text-amber-300 bg-white/10 px-2.5 py-1 rounded-full uppercase border border-white/5 hidden sm:block">
-                        {t('control_panel_hadith', 'لوحة التحكم الشريفة')}
-                      </span>
-                      <button
-                        onClick={() => setShowSettings(false)}
-                        className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-                        title={t('close', 'إغلاق')}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2" data-testid="hadith-view-settings">
-                    <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2">
-                      <span className="text-xs font-black text-white">{t('reading_mode_label', 'طريقة عرض الأحاديث')}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(['grid', 'scroll', 'focus'] as const).map(mode => <button type="button" key={mode} data-reading-mode={mode} onClick={() => handleUpdateReadingMode(mode)} className={cn('rounded-xl px-3 py-2 text-xs font-bold cursor-pointer', readingMode === mode ? 'bg-white text-slate-900' : 'bg-black/20 text-white')} aria-pressed={readingMode === mode}>{t(mode === 'grid' ? 'cards_grid' : mode === 'scroll' ? 'continuous_list' : 'single_card')}</button>)}
-                      </div>
-                    </div>
-                    <button type="button" role="switch" aria-checked={snapScrolling} onClick={() => setSnapScrolling(previous => { const next = !previous; safeLocalStorageSetItem('hadith-snap-scroll', String(next)); return next; })} className="flex items-center justify-between gap-3 rounded-2xl bg-white/5 border border-white/10 p-3.5 text-white text-start cursor-pointer">
-                      <span className="text-xs font-black flex items-center gap-2"><Magnet size={15} />{t('snap_cards_setting', 'تثبيت البطاقات أثناء التمرير')}</span>
-                      <span className={cn('w-10 h-6 rounded-full p-1 shrink-0', snapScrolling ? 'bg-emerald-400' : 'bg-white/20')}><span className={cn('block w-4 h-4 rounded-full bg-slate-900', snapScrolling && 'ms-auto')} /></span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    
-                    {/* Custom Font Family Selector */}
-                    <div className="relative flex flex-col gap-2 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                          <Type size={14} className="text-amber-300" />
-                          {t('font_type_label', 'نوع الخط الشريف:')}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsFontDropdownOpen(!isFontDropdownOpen)}
-                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 text-white text-xs font-black transition cursor-pointer border border-white/10 shadow-sm"
-                          style={{ fontFamily: getHadithFontFamily(hadithFont) }}
-                        >
-                          <span>{AVAILABLE_FONTS.find(f => f.id === hadithFont)?.name || hadithFont}</span>
-                          <ChevronDown size={14} className={cn("transition-transform duration-300 text-amber-300", isFontDropdownOpen && "rotate-180")} />
-                        </button>
-                      </div>
-
-                      <AnimatePresence>
-                        {isFontDropdownOpen && (
-                          <motion.div
-                            initial={{ opacity: 0, y: -8, height: 0 }}
-                            animate={{ opacity: 1, y: 0, height: 'auto' }}
-                            exit={{ opacity: 0, y: -8, height: 0 }}
-                            className="overflow-hidden mt-1.5 pt-2.5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-1.5"
-                          >
-                            {AVAILABLE_FONTS.map((f) => {
-                              const isSelected = hadithFont === f.id;
-                              return (
-                                <button
-                                  key={f.id}
-                                  type="button"
-                                  onClick={() => {
-                                    handleUpdateHadithFont(f.id);
-                                    setIsFontDropdownOpen(false);
-                                  }}
-                                  className={cn(
-                                    "px-2.5 py-2 text-[11px] text-center rounded-xl transition cursor-pointer font-bold select-none truncate",
-                                    isSelected 
-                                      ? "bg-white text-slate-900 shadow-md border border-amber-400 font-black scale-102" 
-                                      : "bg-black/20 text-white/90 hover:bg-black/35 border border-white/5"
-                                  )}
-                                  style={{ fontFamily: getHadithFontFamily(f.id) }}
-                                >
-                                  {f.name}
-                                </button>
-                              );
-                            })}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    {/* Modern Font Size Controls */}
-                    <div className="flex flex-col gap-2 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                      <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                        <Type size={14} className="text-amber-300" />
-                        {t('font_size_label', 'حجم وتكبير الكلمات الشريفة:')}
-                      </span>
-                      <div className="flex items-center justify-between gap-4 h-full">
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button 
-                            type="button"
-                            onClick={() => handleUpdateHadithFontSize('dec')}
-                            disabled={hadithFontSize <= 14}
-                            className="w-9 h-9 rounded-xl bg-black/30 hover:bg-black/45 text-white flex items-center justify-center font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed select-none border border-white/10 active:scale-95"
-                            title={t('decrease_font', 'تصغير الخط')}
-                          >
-                            <Minus size={14} strokeWidth={2.5} />
-                          </button>
-                          
-                          <span className="font-mono text-sm text-amber-300 font-black w-12 text-center select-none bg-black/20 py-1 px-2 rounded-lg border border-white/5">{hadithFontSize}px</span>
-                          
-                          <button 
-                            type="button"
-                            onClick={() => handleUpdateHadithFontSize('inc')}
-                            disabled={hadithFontSize >= 42}
-                            className="w-9 h-9 rounded-xl bg-black/30 hover:bg-black/45 text-white flex items-center justify-center font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed select-none border border-white/10 active:scale-95"
-                            title={t('increase_font', 'تكبير الخط')}
-                          >
-                            <Plus size={14} strokeWidth={2.5} />
-                          </button>
-                        </div>
-
-                        {/* Visual indicator of size */}
-                        <div className="flex-1 flex gap-0.5 items-end justify-center h-5 opacity-80 max-w-[120px] mx-auto">
-                          {Array.from({ length: 9 }).map((_, i) => {
-                            const stepSize = 14 + i * 3.5;
-                            const isActive = hadithFontSize >= stepSize;
-                            return (
-                              <div 
-                                key={i} 
-                                className={cn(
-                                  "w-1 rounded-t-full transition-all duration-300", 
-                                  isActive ? "bg-amber-400" : "bg-white/10"
-                                )}
-                                style={{ height: `${20 + i * 10}%` }}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Modern Reading Mode - Dedicated Cards */}
-                    <div className="flex flex-col gap-2.5 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10 md:col-span-2">
-                      <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                        <FileText size={14} className="text-amber-300" />
-                        {t('hadith_display_focus_mode', 'طريقة عرض الأحاديث والتركيز')}
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('light');
-                            handleUpdateReadingMode('grid');
-                          }}
-                          className={cn(
-                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex flex-col gap-1 select-none relative overflow-hidden",
-                            readingMode === 'grid' 
-                              ? "bg-white text-slate-900 border-amber-400 shadow-lg scale-[1.01]" 
-                              : "bg-black/25 text-white/90 hover:bg-black/40 border-white/10"
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className={cn("text-xs font-black flex items-center gap-1.5", readingMode === 'grid' ? "text-slate-900" : "text-white")}>
-                              <LayoutGrid size={15} className={readingMode === 'grid' ? "text-amber-600" : "text-amber-300"} />
-                              {t('grid_cards_mode', 'شبكة بطاقات')}
-                            </span>
-                            {readingMode === 'grid' && (
-                              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                            )}
-                          </div>
-                          <span className={cn("text-[10px] font-bold leading-tight", readingMode === 'grid' ? "text-slate-600" : "text-white/60")}>
-                            {t('grid_cards_desc', 'عرض بطاقات متناسقة')}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('light');
-                            handleUpdateReadingMode('scroll');
-                          }}
-                          className={cn(
-                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex flex-col gap-1 select-none relative overflow-hidden",
-                            readingMode === 'scroll' 
-                              ? "bg-white text-slate-900 border-amber-400 shadow-lg scale-[1.01]" 
-                              : "bg-black/25 text-white/90 hover:bg-black/40 border-white/10"
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className={cn("text-xs font-black flex items-center gap-1.5", readingMode === 'scroll' ? "text-slate-900" : "text-white")}>
-                              <Layers size={15} className={readingMode === 'scroll' ? "text-amber-600" : "text-amber-300"} />
-                              {t('continuous_list_mode', 'قائمة متتالية')}
-                            </span>
-                            {readingMode === 'scroll' && (
-                              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                            )}
-                          </div>
-                          <span className={cn("text-[10px] font-bold leading-tight", readingMode === 'scroll' ? "text-slate-600" : "text-white/60")}>
-                            {t('continuous_list_desc', 'عرض الأحاديث متتابعة')}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('light');
-                            handleUpdateReadingMode('focus');
-                          }}
-                          className={cn(
-                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex flex-col gap-1 select-none relative overflow-hidden",
-                            readingMode === 'focus' 
-                              ? "bg-white text-slate-900 border-amber-400 shadow-lg scale-[1.01]" 
-                              : "bg-black/25 text-white/90 hover:bg-black/40 border-white/10"
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className={cn("text-xs font-black flex items-center gap-1.5", readingMode === 'focus' ? "text-slate-900" : "text-white")}>
-                              <Square size={15} className={readingMode === 'focus' ? "text-amber-600" : "text-amber-300"} />
-                              {t('single_card_mode', 'بطاقة فردية')}
-                            </span>
-                            {readingMode === 'focus' && (
-                              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                            )}
-                          </div>
-                          <span className={cn("text-[10px] font-bold leading-tight", readingMode === 'focus' ? "text-slate-600" : "text-white/60")}>
-                            {t('single_card_desc', 'وضع التركيز (بطاقة تلو الأخرى)')}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Modern Font Weight Segmented Tabs */}
-                    <div className="flex flex-col gap-2.5 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                      <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                        <Sliders size={14} className="text-amber-300" />
-                        {t('font_weight_label', 'سُمك وبروز الكلمات:')}
-                      </span>
-                      <div className="grid grid-cols-4 gap-1 bg-black/30 p-1 rounded-xl border border-white/5 h-11 items-center">
-                        {[
-                          { key: 'normal', label: t('weight_normal', 'عادي') },
-                          { key: 'semibold', label: t('weight_medium', 'متوسط') },
-                          { key: 'bold', label: t('weight_bold', 'عريض') },
-                          { key: 'extrabold', label: t('weight_featured', 'مميّز') }
-                        ].map((w) => {
-                          const isSelected = fontWeight === w.key;
-                          return (
-                            <button
-                              key={w.key}
-                              type="button"
-                              onClick={() => handleUpdateFontWeight(w.key as any)}
-                              className={cn(
-                                "h-full rounded-lg text-[10px] font-black transition-all cursor-pointer text-center flex items-center justify-center select-none",
-                                isSelected 
-                                  ? "bg-white text-slate-900 shadow-md" 
-                                  : "text-white/70 hover:text-white hover:bg-white/5"
-                              )}
-                            >
-                              {w.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Modern Speech Rate Control (the hadith of the day has no voice button) */}
-                    {categoryId !== 'daily' && (
-                    <div className="flex flex-col gap-2.5 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                      <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                        <Volume2 size={14} className="text-amber-300" />
-                        {t('recitation_speed', 'سرعة التلاوة الصوتية:')}
-                      </span>
-                      <div className="grid grid-cols-4 gap-1 bg-black/30 p-1 rounded-xl border border-white/5 h-11 items-center">
-                        {[0.8, 1.0, 1.2, 1.4].map((rate) => {
-                          const isSelected = speechRate === rate;
-                          return (
-                            <button
-                              key={rate}
-                              type="button"
-                              onClick={() => handleUpdateSpeechRate(rate)}
-                              className={cn(
-                                "h-full rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer text-center flex items-center justify-center select-none",
-                                isSelected 
-                                  ? "bg-white text-slate-900 shadow-md" 
-                                  : "text-white/70 hover:text-white hover:bg-white/5"
-                              )}
-                            >
-                              {rate === 1.0 ? t('speed_normal', 'طبيعي') : `${rate}x`}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    )}
-
-                    {/* Modern Explanation Toggle with visual switch */}
-                    <div className="flex flex-col gap-2.5 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                      <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                        <Sparkles size={14} className="text-amber-300" />
-                        {t('hadith_benefits_title', 'فوائد وتوجيهات الحديث:')}
-                      </span>
-                      <div className="flex items-center justify-between gap-3 bg-black/30 p-2 rounded-xl border border-white/5 h-11">
-                        <div className="flex items-center gap-2 overflow-hidden">
-                          <div className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center text-xs transition-colors shrink-0",
-                            showExplanation ? "bg-amber-400/20 text-amber-300" : "bg-white/5 text-white/40"
-                          )}>
-                            {showExplanation ? <Eye size={13} /> : <EyeOff size={13} />}
-                          </div>
-                          <span className="text-[11px] font-bold text-white/80 select-none truncate">
-                            {showExplanation ? t('show_benefits_lessons', 'عرض التوجيه والدرس العملي') : t('hide_benefits_lessons', 'إخفاء الفوائد والدروس')}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleToggleExplanation}
-                          className={cn(
-                            "relative w-11 h-6 rounded-full transition-colors duration-300 cursor-pointer focus:outline-none shrink-0",
-                            showExplanation ? "bg-amber-400" : "bg-white/20"
-                          )}
-                        >
-                          <motion.div 
-                            layout
-                            className="w-4 h-4 rounded-full bg-slate-900 absolute top-1"
-                            animate={{ left: showExplanation ? '22px' : '4px' }}
-                            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* Elegant Theme selector with gorgeous color bubbles */}
-                  <div className="flex flex-col gap-2 bg-white/5 border border-white/10 p-3.5 rounded-2xl transition-all hover:bg-white/10">
-                    <span className="text-xs font-black text-white/95 select-none whitespace-nowrap flex items-center gap-1.5">
-                      <Sparkles size={14} className="text-amber-300" />
-                      {t('hadith_halo_color', 'لون هالة بطاقات الأحاديث:')}
-                    </span>
-                    <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar py-1">
-                      {Object.entries(themeStyles).map(([key, themeSettings]) => {
-                        const isSelected = activeThemeKey === key;
-                        return (
-                          <button
-                            key={key}
-                            onClick={() => handleUpdateTheme(key)}
-                            className={cn(
-                              "w-8 h-8 rounded-full cursor-pointer transition-all duration-300 ring-offset-2 ring-offset-transparent outline-none flex items-center justify-center relative shadow-md shrink-0 hover:scale-110 active:scale-95",
-                              themeSettings.bg,
-                              isSelected ? "ring-2 ring-white scale-110 shadow-lg" : "opacity-60 hover:opacity-100"
-                            )}
-                            title={key}
-                          >
-                            {isSelected && <Check size={14} className="text-white drop-shadow-md font-black" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Explicit large close button at the bottom of the panel */}
-                  <div className="pt-2">
-                    <button
-                      onClick={() => setShowSettings(false)}
-                      className="w-full py-3 rounded-xl font-black text-sm bg-white/10 hover:bg-rose-500/80 text-white border border-white/20 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-rose-500/20 active:scale-[0.98]"
-                    >
-                      <X size={18} />
-                      <span>{t('close_settings', 'إغلاق لوحة الإعدادات')}</span>
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-        {(() => {
-          if (categoryId !== 'fadael') return null;
-          const filteredHadiths = apiHadiths.filter((hadith: any) => {
-            if (filterCategory === 'all') return true;
-            return hadith.category === filterCategory;
-          });
-          const activeIndex = sliderIndex >= filteredHadiths.length ? 0 : sliderIndex;
-          const currentSlide = filteredHadiths[activeIndex];
-          const slideCategoryLabel = currentSlide?.category === 'tongue' ? t('tongue_evils', currentSlide.categoryLabel) : currentSlide?.category === 'patience' ? t('degrees_of_patience', currentSlide.categoryLabel) : currentSlide?.categoryLabel;
-
-          return (
-            <div className="relative overflow-hidden rounded-[2.2rem] p-5 sm:p-6 mb-6 shadow-2xl border-2 border-amber-500/10 dark:border-amber-500/20 bg-slate-900/60 dark:bg-slate-950/75 text-white transition-all duration-300">
-              {/* Ambient gold glow in background */}
-              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none mix-blend-overlay" style={{ backgroundImage: "url('/images/arabesque.png')" }} />
-              
-              {/* Title / Header of the Slider Section */}
-              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10 mb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                    <Sparkles className="text-white animate-pulse" size={20} />
-                  </div>
-                  <div>
-                    <h3 className="text-lg sm:text-xl font-black text-amber-200">{t('prophetic_wisdom_gardens', 'رياض الحكمة النبوية الشريفة')}</h3>
-                    <p className="text-[11px] font-bold text-white/60 mt-0.5">{t('tongue_evils_and_patience', 'آفات اللسان ودرجات الصبر والاحتساب (مستدعاة من واجهة برمجية موثوقة)')}</p>
-                  </div>
-                </div>
-
-                {/* Category Filter Chips */}
-                <div className="flex flex-wrap gap-1.5 bg-black/40 p-1 rounded-xl border border-white/5 self-start md:self-auto">
-                  {[
-                    { key: 'all', label: t('all', 'الكل') },
-                    { key: 'tongue', label: t('tongue_evils', 'آفات اللسان') },
-                    { key: 'patience', label: t('degrees_of_patience', 'درجات الصبر') }
-                  ].map((cat) => {
-                    const isActive = filterCategory === cat.key;
+            {/* Sticky Sub-categories Tabs if grouped («رياض الحكمة» is one of the fadael tabs) */}
+            {subCategoriesMap && (
+              <div className="relative z-10 space-y-1.5 pt-1.5 border-t border-white/10">
+                <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+                  {Object.keys(subCategoriesMap).map((key) => {
+                    const isActive = currentTab === key;
+                    const subCat = subCategoriesMap[key];
+                    const subItemCount = typeof subCat?.totalCount === 'number'
+                      ? subCat.totalCount
+                      : (subCat?.items?.length || 0);
                     return (
                       <button
-                        key={cat.key}
-                        onClick={() => handleCategoryFilter(cat.key)}
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setActiveTab(key);
+                          if (key === 'wisdom') setFilterCategory('all');
+                          setExpandedId(null);
+                          setFocusIndex(0);
+                        }}
                         className={cn(
-                          "px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap",
+                          "px-3 py-1 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 shrink-0 border whitespace-nowrap cursor-pointer flex items-center gap-1.5",
                           isActive
-                            ? "bg-amber-400 text-slate-950 font-black shadow-md scale-102"
-                            : "text-white/75 hover:text-white hover:bg-white/5"
+                            ? "bg-amber-400 text-slate-950 border-amber-300 font-black shadow-sm"
+                            : "bg-black/20 text-white/85 border-white/10 hover:bg-black/35 hover:text-white"
                         )}
                       >
-                        {cat.label}
+                        {isActive && <Sparkles size={12} className="text-slate-950 fill-slate-950" />}
+                        <span>{t(`ih_sub_${categoryId}_${key}`, subCat.title)}</span>
+                        <span className={cn(
+                          "px-1.5 py-0.2 rounded-full text-[9px] font-mono tabular-nums font-bold",
+                          isActive ? "bg-slate-950/20 text-slate-950" : "bg-white/15 text-white/80"
+                        )}>
+                          {subItemCount}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
 
-              {/* Slider Content Area */}
-              {apiLoading ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <Loader2 className="animate-spin text-amber-400 mb-3" size={32} />
-                  <p className="text-xs font-black text-white/70">{t('fetching_extra_hadiths', 'جاري استدعاء الأحاديث الإضافية عبر الواجهة البرمجية...')}</p>
-                </div>
-              ) : apiError ? (
-                <div className="p-6 text-center bg-red-500/10 border border-red-500/20 rounded-2xl">
-                  <p className="text-sm font-black text-red-300">{t('error_loading_data', 'حدث خطأ أثناء تحميل البيانات')}</p>
-                  <p className="text-[11px] text-white/50 mt-1">{apiError}</p>
-                </div>
-              ) : filteredHadiths.length === 0 ? (
-                <div className="p-10 text-center bg-white/5 rounded-2xl border border-white/10">
-                  <p className="text-sm font-black text-white/60">{t('no_matching_hadiths_cat', 'لا توجد أحاديث مطابقة للتصنيف حالياً')}</p>
-                </div>
-              ) : (
-                <div className="relative z-10">
-                  <AnimatePresence mode="wait" initial={false}>
-                    {currentSlide && (
-                      <motion.div
-                        key={`${filterCategory}_${currentSlide.id}`}
-                        initial={{ opacity: 0.35, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0.35, x: -20 }}
-                        whileTap={{ scale: 0.98 }}
-                        whileHover={{ scale: 1.005 }}
-                        transition={{ type: "spring", stiffness: 220, damping: 28, mass: 0.8 }}
-                        onClick={() => triggerHaptic('light')}
-                        className="w-full cursor-pointer transform-gpu [backface-visibility:hidden] [transform:translateZ(0)] will-change-transform"
-                      >
-                        {/* Active Slide Card */}
-                        <div className="relative p-5 sm:p-6 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/90 to-slate-950/90 shadow-inner overflow-hidden">
-                          
-                          {/* Slide Top bar */}
-                          <div className="flex items-center justify-between gap-3 mb-4">
-                            <span className={cn(
-                              "px-3 py-1 rounded-full text-[10px] font-black tracking-wide border shadow-sm",
-                              currentSlide.category === 'tongue'
-                                ? "bg-rose-400/20 text-rose-300 border-rose-500/30"
-                                : "bg-emerald-400/20 text-emerald-300 border-emerald-500/30"
-                            )}>
-                              {slideCategoryLabel}
-                            </span>
-
-                            {/* Quick Actions (Fav, Voice, Copy, Share) */}
-                            <div className="flex items-center gap-1.5 z-20">
-                              {/* Favorite */}
-                              {(() => {
-                                const uniqueId = `fadael_api_${currentSlide.id}`;
-                                const isFav = favorites.includes(uniqueId);
-                                return (
-                                  <button
-                                    onClick={() => toggleFavorite(uniqueId)}
-                                    className={cn(
-                                      "p-1.5 rounded-full transition-all duration-300 active:scale-90 shadow-sm border flex items-center justify-center cursor-pointer",
-                                      isFav
-                                        ? "bg-amber-400 border-amber-400 text-slate-950 hover:bg-amber-300"
-                                        : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-                                    )}
-                                    title={isFav ? t('remove_from_favorites', 'إزالة من المفضلة') : t('add_to_favorites', 'إضافة للمفضلة')}
-                                  >
-                                    <Star size={13} strokeWidth={isFav ? 0 : 3} className={isFav ? "fill-slate-950" : ""} />
-                                  </button>
-                                );
-                              })()}
-
-                              {/* Voice Speak */}
-                              {(() => {
-                                const uniquePlayId = `api_${currentSlide.id}`;
-                                const isPlaying = hadithPlayingId === uniquePlayId;
-                                return (
-                                  <button
-                                    onClick={() => handleSpeakHadith(currentSlide.text, uniquePlayId)}
-                                    className={cn(
-                                      "p-1.5 rounded-full transition-all duration-300 active:scale-90 shadow-sm border flex items-center justify-center cursor-pointer",
-                                      isPlaying
-                                        ? "bg-white text-slate-950 border-white shadow-md"
-                                        : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-                                    )}
-                                    title={isPlaying ? t('audio_stop', 'إيقاف الصوت') : t('listen_to_hadith', 'استمع للحديث الشريف')}
-                                  >
-                                    {isPlaying ? (
-                                      <span className="flex items-center justify-center relative w-3.5 h-3.5">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                                        <Pause size={13} strokeWidth={3} className="relative z-10" />
-                                      </span>
-                                    ) : (
-                                      <Volume2 size={13} strokeWidth={3} />
-                                    )}
-                                  </button>
-                                );
-                              })()}
-
-                              {/* Copy/Share */}
-                              {(() => {
-                                const uniqueCopyId = `api_${currentSlide.id}`;
-                                const isCopied = hadithCopiedId === uniqueCopyId;
-                                return (
-                                  <button
-                                    onClick={async () => {
-                                      const textToCopy = `✨ *${currentSlide.title}* [${slideCategoryLabel}] ✨\n\n"${currentSlide.text}"\n\n📖 ${t('ih_source', 'المصدر')}: ${currentSlide.source}\n—\n${t('ih_shared_from', 'تمت المشاركة من تطبيق أذكار المؤمن')}`;
-                                      await shareContent(currentSlide.title, textToCopy, window.location.href);
-                                      setHadithCopiedId(uniqueCopyId);
-                                      setTimeout(() => setHadithCopiedId(null), 2000);
-                                    }}
-                                    className={cn(
-                                      "p-1.5 rounded-full transition-all duration-300 active:scale-90 shadow-sm border flex items-center justify-center cursor-pointer",
-                                      isCopied
-                                        ? "bg-emerald-400 border-emerald-400 text-slate-950"
-                                        : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-                                    )}
-                                    title={t('share', 'مشاركة الحديث')}
-                                  >
-                                    {isCopied ? <Check size={13} strokeWidth={3} /> : <Share2 size={13} strokeWidth={3} />}
-                                  </button>
-                                );
-                              })()}
-                            </div>
-                          </div>
-
-                          {/* Slide Title */}
-                          <h4 className="text-md sm:text-lg font-black text-white leading-tight mb-2 flex items-center gap-2">
-                            <span className="w-1.5 h-4 rounded-full bg-amber-400" />
-                            {currentSlide.title}
-                          </h4>
-
-                          {/* Hadith Text Box */}
-                          <div className="relative my-3">
-                            <span className="absolute -top-6 -right-2 text-6xl font-serif opacity-[0.1] leading-none select-none pointer-events-none">«</span>
-                            <p
-                              className={cn(
-                                "block text-right w-full leading-[1.7] px-1 relative z-10 transition-all text-amber-50/95",
-                                fontWeight === 'normal' ? 'font-normal' :
-                                fontWeight === 'semibold' ? 'font-semibold' :
-                                fontWeight === 'bold' ? 'font-bold' : 'font-extrabold'
-                              )}
-                              style={{ fontFamily: getHadithFontFamily(hadithFont), fontSize: `${hadithFontSize - 2}px` }}
-                            >
-                              {currentSlide.text}
-                            </p>
-                          </div>
-
-                          {/* Hadith Source */}
-                          <div className="text-[10px] sm:text-xs text-white/50 font-bold mb-3 select-none text-left" dir="ltr">
-                            — {currentSlide.source}
-                          </div>
-
-                          {/* Hadith Explanation Card */}
-                          {currentSlide.explanation && showExplanation && (
-                            <div className="mt-3 p-3 rounded-xl border border-white/10 bg-white/5 backdrop-blur-sm shadow-inner relative overflow-hidden">
-                              <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-white/5 to-transparent rounded-bl-2xl pointer-events-none" />
-                              <div className="flex items-start gap-2">
-                                <div className="mt-0.5 shrink-0 p-1 rounded-lg bg-white/10 text-amber-300">
-                                  <Sparkles size={11} className="animate-pulse" />
-                                </div>
-                                <div className="text-right flex-1">
-                                  <h5 className="text-[9px] font-black text-amber-300 mb-0.5 select-none">{t('hadith_faith_impact', 'الفائدة والأثر الإيماني:')}</h5>
-                                  <p className="text-[11px] sm:text-[12px] leading-relaxed font-bold text-white/90">
-                                    {currentSlide.explanation}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Slider Controls (Arrows and dots) */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 pt-3 border-t border-white/10">
-                    
-                    {/* Prev/Next buttons */}
-                    <div className="flex items-center gap-2 order-2 sm:order-1">
-                      <button
-                        onClick={() => setSliderIndex(prev => (prev - 1 + filteredHadiths.length) % filteredHadiths.length)}
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-white transition active:scale-95 flex items-center justify-center cursor-pointer"
-                        title={t('previous_hadith', 'الحديث السابق')}
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                      
-                      <span className="text-[11px] font-black text-white/60 min-w-[60px] text-center">
-                        {activeIndex + 1} / {filteredHadiths.length}
-                      </span>
-
-                      <button
-                        onClick={() => setSliderIndex(prev => (prev + 1) % filteredHadiths.length)}
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-white transition active:scale-95 flex items-center justify-center cursor-pointer"
-                        title={t('next_hadith', 'الحديث التالي')}
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                    </div>
-
-                    {/* Bullet Indicators */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto max-w-full px-2 py-1 shrink-0 order-1 sm:order-2 hide-scrollbar">
-                      {filteredHadiths.map((_, i) => (
+                {categoryId === 'fadael' && currentTab === 'wisdom' && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pt-1 border-t border-white/10">
+                    {([
+                      { key: 'all', label: t('all', 'الكل') },
+                      { key: 'tongue', label: t('tongue_evils', 'آفات اللسان') },
+                      { key: 'patience', label: t('degrees_of_patience', 'درجات الصبر') },
+                    ] as const).map((sub) => {
+                      const isSubActive = filterCategory === sub.key;
+                      return (
                         <button
-                          key={i}
+                          key={sub.key}
                           type="button"
-                          onClick={() => setSliderIndex(i)}
+                          onClick={() => handleCategoryFilter(sub.key)}
+                          aria-pressed={isSubActive}
                           className={cn(
-                            "w-1.5 h-1.5 rounded-full transition-all duration-300 shrink-0 cursor-pointer",
-                            activeIndex === i 
-                              ? "w-4 bg-amber-400" 
-                              : "bg-white/20 hover:bg-white/40"
+                            "px-2.5 py-0.5 rounded-lg text-[10.5px] font-black transition-all shrink-0 border whitespace-nowrap cursor-pointer flex items-center gap-1",
+                            isSubActive
+                              ? "bg-white text-slate-900 border-white shadow-xs"
+                              : "bg-white/10 text-white/85 border-white/10 hover:bg-white/20"
                           )}
-                          title={t('ih_goto_slide', 'الذهاب للشريحة {{n}}', { n: i + 1 })}
-                        />
-                      ))}
-                    </div>
-
-                    {/* Autoplay toggle switch */}
-                    <div className="flex items-center gap-2 order-3">
-                      <span className="text-[10px] font-black text-white/50 select-none">{t('autoplay', 'تشغيل تلقائي')}</span>
-                      <button
-                        onClick={() => setSliderAutoplay(!sliderAutoplay)}
-                        className={cn(
-                          "relative w-9 h-5 rounded-full transition-colors duration-300 cursor-pointer focus:outline-none shrink-0",
-                          sliderAutoplay ? "bg-amber-400" : "bg-white/15"
-                        )}
-                      >
-                        <motion.div 
-                          layout
-                          className="w-3.5 h-3.5 rounded-full bg-slate-900 absolute top-0.75"
-                          animate={{ left: sliderAutoplay ? '18px' : '3px' }}
-                          transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                        />
-                      </button>
-                    </div>
-
+                        >
+                          <span>{sub.label}</span>
+                          <span className={cn("text-[9px] font-mono tabular-nums", isSubActive ? "text-slate-600" : "text-white/65")}>
+                            ({wisdomCounts[sub.key]})
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
+                )}
+              </div>
+            )}
+        </div>
+      </div>
 
         {/* Render Hadith Card Helper */}
         {(() => {
           const renderHadithCard = (hadith: any, index: number, isFocus: boolean = false) => {
-            const uniqueId = `${categoryId}_${isGrouped ? currentTab : 'main'}_${hadith.id || index + 1}`;
+            const uniqueId = hadith.favoriteId || `${categoryId}_${isGrouped ? currentTab : 'main'}_${hadith.id || index + 1}`;
             const isFavorite = favorites.includes(uniqueId);
             const cardId = `hadith-card-export-${hadith.id || index + 1}`;
-            const isPlaying = hadithPlayingId === (hadith.id || index + 1);
             const isCopied = hadithCopiedId === (hadith.id || index + 1);
             const isDownloading = downloadingId === cardId;
-            // Hadith of the day: everything centred, and no voice button (client request).
+            // Hadith of the day: everything centred (client request).
             const centered = categoryId === 'daily';
 
             return (
@@ -1363,14 +730,14 @@ export const IndependentHadith: React.FC = () => {
                 key={hadith.id || index}
                 id={cardId}
                 className={cn(
-                  "w-full transition-all duration-300 transform-gpu [backface-visibility:hidden] [transform:translateZ(0)] will-change-transform",
-                  snapScrolling && "hadith-snap-card snap-start scroll-mt-2",
+                  "w-full",
+                  !isFocus && snapScrolling && "hadith-snap-card snap-start scroll-mt-2",
                   isFocus ? "w-full mx-auto" : "h-full flex flex-col w-full mx-auto"
                 )}
-                style={snapScrolling ? { scrollSnapAlign: 'start' } : undefined}
+                style={!isFocus && snapScrolling ? { scrollSnapAlign: 'start' } : undefined}
               >
                 <div className={cn(
-                  "relative rounded-2xl border-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_38px_rgba(0,0,0,0.13)] transition-all duration-300 w-full overflow-hidden text-white flex-1 flex flex-col justify-between p-3.5 sm:p-5 transform-gpu [backface-visibility:hidden]",
+                  "relative rounded-2xl border-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_38px_rgba(0,0,0,0.13)] transition-shadow duration-200 w-full overflow-hidden text-white flex-1 flex flex-col justify-between p-3.5 sm:p-5",
                   "bg-gradient-to-br", currentTheme.gradient, currentTheme.border
                 )}>
                   {/* Artistic Islamic background pattern watermark */}
@@ -1397,7 +764,7 @@ export const IndependentHadith: React.FC = () => {
                           <div className={cn("flex items-center gap-1.5 flex-wrap", centered && "justify-center")}>
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950 shadow-sm border border-amber-300/40 flex items-center gap-1 shrink-0">
                               <BookOpen size={12} className="shrink-0" />
-                              <span>{t('ih_hadith_n', 'الحديث #{{n}}', { n: hadith.id || index + 1 })}</span>
+                              <span>{t('ih_hadith_n', 'الحديث #{{n}}', { n: hadith.displayNumber ?? (hadith.id || index + 1) })}</span>
                             </span>
                             {hadith.subtitle && (
                               <span className="text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-sm transition-colors bg-white/15 text-white/95 border-white/20 shrink-0">
@@ -1429,31 +796,6 @@ export const IndependentHadith: React.FC = () => {
                           >
                             <Star size={14} strokeWidth={isFavorite ? 0 : 2.5} className={isFavorite ? "fill-amber-950" : ""} />
                           </button>
-
-                          {/* Recitation (Audio) - not on the hadith of the day */}
-                          {!centered && <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSpeakHadith(hadith.text, hadith.id || index + 1);
-                            }}
-                            className={cn(
-                              "w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-xl transition-all duration-200 active:scale-90 shadow-sm border flex items-center justify-center cursor-pointer",
-                              isPlaying
-                                ? "bg-white text-slate-950 border-white shadow-md shadow-white/20"
-                                : "bg-white/10 hover:bg-white/20 border-white/20 text-white"
-                            )}
-                            title={isPlaying ? t('audio_stop', 'إيقاف الصوت') : t('listen_to_hadith', 'استمع للحديث')}
-                          >
-                            {isPlaying ? (
-                              <span className="flex items-center justify-center relative w-3.5 h-3.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-900 opacity-75"></span>
-                                <Pause size={13} strokeWidth={3} className="relative z-10" />
-                              </span>
-                            ) : (
-                              <Volume2 size={14} strokeWidth={2.5} />
-                            )}
-                          </button>}
 
                           {/* Share */}
                           <button
@@ -1504,7 +846,7 @@ export const IndependentHadith: React.FC = () => {
                         {!centered && <span className="absolute -top-5 -right-2 text-6xl sm:text-7xl font-serif select-none pointer-events-none opacity-[0.14] leading-none text-white">«</span>}
                         <p
                           className={cn(
-                            "whitespace-pre-line w-full transition-all duration-300 text-white leading-[1.85] sm:leading-[2.05] px-1 relative z-10",
+                            "whitespace-pre-line w-full transition-[font-size,line-height] duration-200 text-white px-1 relative z-10",
                             centered ? "text-center" : "text-right",
                             fontWeight === 'normal' ? 'font-normal' :
                             fontWeight === 'semibold' ? 'font-semibold' :
@@ -1512,7 +854,8 @@ export const IndependentHadith: React.FC = () => {
                           )}
                           style={{ 
                             fontFamily: getHadithFontFamily(hadithFont), 
-                            fontSize: `${isFocus ? hadithFontSize : Math.max(16, hadithFontSize - 2)}px` 
+                            fontSize: `${isFocus ? hadithFontSize : Math.max(16, hadithFontSize - 2)}px`,
+                            lineHeight: lineSpacingValue
                           }}
                         >
                           {hadith.text}
@@ -1581,34 +924,31 @@ export const IndependentHadith: React.FC = () => {
                 ) : readingMode === 'focus' ? (
                   /* Focus Mode (Single Card) */
                   <div className="w-full flex flex-col items-center">
-                    <AnimatePresence mode="wait" initial={false}>
+                    {/* Crisp slide: clipped wrapper + popLayout, fully opaque, no scale/blur */}
+                    <div className="w-full max-w-5xl mx-auto relative overflow-hidden">
+                    <AnimatePresence mode="popLayout" initial={false} custom={slideDirection}>
                       {items[focusIndex] && (
                         <motion.div
                           key={items[focusIndex].id || focusIndex}
-                          initial={{ 
-                            opacity: 0.35, 
-                            x: slideDirection === 'forward' ? (isRtl ? -24 : 24) : (isRtl ? 24 : -24),
-                            scale: 0.985
+                          custom={slideDirection}
+                          variants={{
+                            enter: (dir: 'forward' | 'backward') => ({
+                              x: dir === 'forward' ? (isRtl ? '-100%' : '100%') : (isRtl ? '100%' : '-100%'),
+                              opacity: 1,
+                            }),
+                            center: { x: 0, opacity: 1 },
+                            exit: (dir: 'forward' | 'backward') => ({
+                              x: dir === 'forward' ? (isRtl ? '100%' : '-100%') : (isRtl ? '-100%' : '100%'),
+                              opacity: 1,
+                            }),
                           }}
-                          animate={{ 
-                            opacity: 1, 
-                            x: 0,
-                            scale: 1
-                          }}
-                          exit={{ 
-                            opacity: 0.35, 
-                            x: slideDirection === 'forward' ? (isRtl ? 24 : -24) : (isRtl ? -24 : 24),
-                            scale: 0.985
-                          }}
-                          transition={{ 
-                            type: "spring", 
-                            stiffness: 220, 
-                            damping: 28, 
-                            mass: 0.8 
-                          }}
+                          initial="enter"
+                          animate="center"
+                          exit="exit"
+                          transition={{ x: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
                           drag="x"
                           dragConstraints={{ left: 0, right: 0 }}
-                          dragElastic={0.2}
+                          dragElastic={0.14}
                           onDragEnd={(_, info) => {
                             const threshold = 40;
                             if (info.offset.x < -threshold) {
@@ -1643,12 +983,13 @@ export const IndependentHadith: React.FC = () => {
                               }
                             }
                           }}
-                          className="w-full max-w-5xl mx-auto transform-gpu [backface-visibility:hidden] [transform:translateZ(0)] will-change-transform cursor-grab active:cursor-grabbing touch-pan-y select-none"
+                          className="w-full cursor-grab active:cursor-grabbing touch-pan-y select-none"
                         >
                           {renderHadithCard(items[focusIndex], focusIndex, true)}
                         </motion.div>
                       )}
                     </AnimatePresence>
+                    </div>
 
                     {/* Focus Mode Navigation & Quick Jump */}
                     <div className="w-full flex flex-col items-center gap-3 mt-4" data-html2canvas-ignore>
@@ -1780,6 +1121,349 @@ export const IndependentHadith: React.FC = () => {
           );
         })()}
       </div>
+
+      {/* Display & font settings: a fixed, centred modal (portal) that stays put at any scroll position */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showSettings && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setShowSettings(false)}
+              className="fixed inset-0 z-[100] bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 touch-none"
+            >
+              <motion.section
+                initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                dir={isRtl ? 'rtl' : 'ltr'}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('p5h_settings_title', 'تخصيص القراءة والمظهر')}
+                data-testid="hadith-view-settings"
+                className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl p-3.5 sm:p-4 space-y-3 text-slate-900 dark:text-slate-100 text-start"
+              >
+                {/* Panel header */}
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={cn("w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0", currentTheme.bg)}>
+                      <SlidersHorizontal size={14} />
+                    </span>
+                    <h3 className="text-xs sm:text-sm font-black truncate">
+                      {t('p5h_settings_title', 'تخصيص القراءة والمظهر')}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings(false)}
+                    className="min-h-[36px] min-w-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    aria-label={t('close', 'إغلاق')}
+                    title={t('close', 'إغلاق')}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Row 1: display mode */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <span className="shrink-0">{t('p5h_display_mode', 'طريقة العرض')}</span>
+                    <span className={cn("font-black truncate min-w-0", currentTheme.text)}>
+                      {t(readingMode === 'grid' ? 'grid_cards_desc' : readingMode === 'scroll' ? 'continuous_list_desc' : 'single_card_desc')}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
+                    {([
+                      { id: 'grid', label: t('cards_grid', 'شبكة'), icon: LayoutGrid },
+                      { id: 'scroll', label: t('continuous_list', 'متتالية'), icon: Layers },
+                      { id: 'focus', label: t('single_card', 'منفردة'), icon: Square },
+                    ] as const).map((mode) => {
+                      const Icon = mode.icon;
+                      const active = readingMode === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          data-reading-mode={mode.id}
+                          aria-pressed={active}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            handleUpdateReadingMode(mode.id);
+                          }}
+                          className={cn(
+                            "min-h-[40px] px-1.5 rounded-lg text-[11px] sm:text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0",
+                            active
+                              ? "bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-sm"
+                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                          )}
+                        >
+                          <Icon size={14} className={cn("shrink-0", active ? currentTheme.text : "opacity-75")} />
+                          <span className="truncate">{mode.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Row 2: font family + font size */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsFontDropdownOpen(!isFontDropdownOpen)}
+                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      aria-expanded={isFontDropdownOpen}
+                      aria-label={t('font_type_label', 'نوع الخط الشريف:')}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Type size={15} className={cn("shrink-0", currentTheme.text)} />
+                        <span
+                          className="text-xs sm:text-sm font-bold truncate"
+                          style={{ fontFamily: getHadithFontFamily(hadithFont) }}
+                        >
+                          {AVAILABLE_FONTS.find(f => f.id === hadithFont)?.name || hadithFont}
+                        </span>
+                      </span>
+                      <ChevronDown size={15} className={cn("shrink-0 text-slate-400 transition-transform duration-200", isFontDropdownOpen && "rotate-180")} />
+                    </button>
+
+                    <div className="shrink-0 flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-[44px]">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateHadithFontSize('dec')}
+                        disabled={hadithFontSize <= 14}
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-800 dark:text-white flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shadow-xs"
+                        aria-label={t('decrease_font', 'تصغير الخط')}
+                        title={t('decrease_font', 'تصغير الخط')}
+                      >
+                        <Minus size={14} strokeWidth={2.5} />
+                      </button>
+                      <span className="font-mono tabular-nums text-xs font-black w-11 text-center select-none text-slate-800 dark:text-slate-100" dir="ltr">
+                        {hadithFontSize}px
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateHadithFontSize('inc')}
+                        disabled={hadithFontSize >= 40}
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-800 dark:text-white flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shadow-xs"
+                        aria-label={t('increase_font', 'تكبير الخط')}
+                        title={t('increase_font', 'تكبير الخط')}
+                      >
+                        <Plus size={14} strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <AnimatePresence>
+                    {isFontDropdownOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.15 }}
+                        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800"
+                      >
+                        {AVAILABLE_FONTS.map((f) => {
+                          const isSelected = hadithFont === f.id;
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => {
+                                handleUpdateHadithFont(f.id);
+                                setIsFontDropdownOpen(false);
+                              }}
+                              className={cn(
+                                "min-h-[38px] px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer font-bold truncate text-center flex items-center justify-center gap-1 border",
+                                isSelected
+                                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm"
+                                  : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              )}
+                              style={{ fontFamily: getHadithFontFamily(f.id) }}
+                            >
+                              {isSelected && <Check size={12} className="shrink-0" />}
+                              <span className="truncate">{f.name}</span>
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Row 3: font weight + line spacing */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
+                      {t('p5h_font_weight', 'سُمك الخط')}
+                    </span>
+                    <div className="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-10 items-center">
+                      {([
+                        { key: 'normal', label: t('weight_normal', 'عادي') },
+                        { key: 'semibold', label: t('weight_medium', 'متوسط') },
+                        { key: 'bold', label: t('weight_bold', 'عريض') },
+                        { key: 'extrabold', label: t('weight_featured', 'مميّز') }
+                      ] as const).map((w) => {
+                        const isSelected = fontWeight === w.key;
+                        return (
+                          <button
+                            key={w.key}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleUpdateFontWeight(w.key)}
+                            className={cn(
+                              "h-full min-w-0 px-0.5 rounded-lg text-[11px] font-black transition-all cursor-pointer flex items-center justify-center",
+                              isSelected
+                                ? "bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            )}
+                          >
+                            <span className="truncate">{w.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                      <AlignJustify size={12} className="opacity-75" />
+                      <span>{t('p5h_line_spacing', 'تباعد الأسطر')}</span>
+                    </span>
+                    <div className="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-10 items-center">
+                      {([
+                        { key: 'tight', label: t('p5h_spacing_compact', 'مضغوط') },
+                        { key: 'normal', label: t('p5h_spacing_balanced', 'متوازن') },
+                        { key: 'relaxed', label: t('spacing_relaxed', 'مريح') },
+                        { key: 'loose', label: t('spacing_loose', 'واسع') }
+                      ] as const).map((opt) => {
+                        const isSelected = lineSpacing === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleUpdateLineSpacing(opt.key)}
+                            className={cn(
+                              "h-full min-w-0 px-0.5 rounded-lg text-[11px] font-black transition-all cursor-pointer flex items-center justify-center",
+                              isSelected
+                                ? "bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            )}
+                          >
+                            <span className="truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 4: hadith benefits + pin cards */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showExplanation}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      handleToggleExplanation();
+                    }}
+                    className={cn(
+                      "min-h-[44px] px-2.5 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2",
+                      showExplanation
+                        ? "bg-amber-50/80 dark:bg-amber-950/25 border-amber-300/70 dark:border-amber-700/50 text-slate-900 dark:text-slate-100"
+                        : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-400"
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      {showExplanation ? <Eye size={14} className="text-amber-600 dark:text-amber-400 shrink-0" /> : <EyeOff size={14} className="shrink-0 opacity-70" />}
+                      <span className="text-[11px] sm:text-xs font-black truncate">{t('p5h_benefits', 'فوائد الحديث')}</span>
+                    </span>
+                    <span
+                      className={cn(
+                        "w-8 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0",
+                        showExplanation ? "bg-amber-500 justify-end" : "bg-slate-300 dark:bg-slate-600 justify-start"
+                      )}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={snapScrolling}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSnapScrolling(prev => {
+                        const next = !prev;
+                        safeLocalStorageSetItem('hadith-snap-scroll', String(next));
+                        return next;
+                      });
+                    }}
+                    className={cn(
+                      "min-h-[44px] px-2.5 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2",
+                      snapScrolling
+                        ? "bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-300/70 dark:border-emerald-700/50 text-slate-900 dark:text-slate-100"
+                        : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-400"
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <Magnet size={14} className={cn("shrink-0", snapScrolling ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                      <span className="text-[11px] sm:text-xs font-black truncate">{t('p5h_snap_cards', 'تثبيت البطاقات')}</span>
+                    </span>
+                    <span
+                      className={cn(
+                        "w-8 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0",
+                        snapScrolling ? "bg-emerald-500 justify-end" : "bg-slate-300 dark:bg-slate-600 justify-start"
+                      )}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+                </div>
+
+                {/* Row 5: halo colour */}
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                    {t('p5h_halo_color', 'لون الهالة')}
+                  </span>
+                  <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar py-1 px-1">
+                    {Object.entries(themeStyles).map(([key, themeSettings]) => {
+                      const isSelected = activeThemeKey === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => handleUpdateTheme(key)}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            "w-7 h-7 rounded-full cursor-pointer transition-transform duration-150 outline-none flex items-center justify-center shrink-0 active:scale-95",
+                            themeSettings.bg,
+                            isSelected
+                              ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-105"
+                              : "opacity-70 hover:opacity-100 hover:scale-105"
+                          )}
+                          aria-label={key}
+                          title={key}
+                        >
+                          {isSelected && <Check size={13} className="text-white drop-shadow-sm" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.section>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 };

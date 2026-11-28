@@ -3,9 +3,9 @@ import { AppSettings } from '../types';
 
 /**
  * Random dhikr on Android is shown by the app's own native code
- * (android/.../RandomDhikrPlugin.java): a silent card for ten seconds, over
- * other apps when the user allows it, otherwise a silent notification that
- * removes itself. JS only hands it the plan and the card's colours.
+ * (android/.../RandomDhikrPlugin.java): a silent card for 11-24 seconds by the
+ * text's length, over other apps when the user allows it, otherwise a silent
+ * notification that removes itself. JS only hands it the plan and the card's colours.
  */
 export interface RandomDhikrStatus {
   canDrawOverlays: boolean;
@@ -24,6 +24,11 @@ export interface RandomDhikrStyle {
   titleColor: string;
   textColor: string;
   position: string;
+  /**
+   * Set by bundles whose position is deliberate. Styles saved without it sent
+   * the old implicit 'top-left', which Android now shows top-centre.
+   */
+  layoutVersion: number;
   /** Skip the native card while the app is open, where the in-app card shows. */
   inAppWhenOpen: boolean;
 }
@@ -96,7 +101,8 @@ export function randomDhikrStyle(settings: AppSettings): RandomDhikrStyle {
     border,
     titleColor: darkText ? SLATE_900 : WHITE,
     textColor,
-    position: settings.randomAdhkarPosition || 'top-left',
+    position: settings.randomAdhkarPosition || 'top-center',
+    layoutVersion: 2,
     inAppWhenOpen: (settings.randomAdhkarNotificationType || 'both') !== 'system',
   };
 }
