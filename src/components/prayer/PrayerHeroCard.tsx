@@ -103,7 +103,8 @@ export const PrayerHeroCard: React.FC<PrayerHeroCardProps> = ({
     <div className="relative z-10 bg-[#094734] border-t border-emerald-950/40 py-2.5 px-4 flex items-center justify-between gap-3">
       <div className="flex flex-col items-start text-start min-w-0">
         <span className="text-sm sm:text-base font-bold text-white leading-snug max-w-full break-words" style={{ fontFamily: 'Amiri, serif' }}>
-          {dayAndHijri}
+          {/* Keep the year and its era mark («1448 هـ») together when the line wraps. */}
+          {dayAndHijri.replace(/\s+(\S+)$/, ' $1')}
         </span>
         <span className="text-xs text-emerald-200/90 font-medium mt-0.5 max-w-full break-words">{gregorian}</span>
       </div>
