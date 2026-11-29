@@ -59,7 +59,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
     data-prayer-key={prayerKey}
     data-prayer-state={isCurrent ? 'now' : isNext ? 'upcoming' : isDone ? 'done' : isPast ? 'past' : 'later'}
     className={cn(
-      'px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 border-s-4 transition-colors',
+      'ps-2.5 pe-2 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-1.5 sm:gap-2 border-s-4 transition-colors',
       isNext
         ? 'bg-emerald-100/90 dark:bg-emerald-900/40 border-s-[#0d5d44] dark:border-s-emerald-400 shadow-xs'
         : isCurrent
@@ -70,10 +70,10 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
     )}
   >
     {/* Start: icon + name */}
-    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
       <div
         className={cn(
-          'p-2 rounded-xl transition-colors shrink-0',
+          'p-1.5 sm:p-2 rounded-xl transition-colors shrink-0',
           isNext
             ? 'bg-[#0d5d44] text-white shadow-xs'
             : isCurrent
@@ -88,7 +88,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              'text-base sm:text-lg truncate',
+              'text-[15px] sm:text-lg whitespace-nowrap',
               isNext
                 ? 'text-[#0d5d44] dark:text-emerald-300 font-black'
                 : isCurrent
@@ -111,11 +111,11 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
     </div>
 
     {/* End: time + actions */}
-    <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+    <div className="flex items-center gap-1 sm:gap-3 min-w-0">
       <span
         dir="ltr"
         className={cn(
-          'text-base sm:text-lg font-mono tracking-tight tabular-nums whitespace-nowrap',
+          'text-[15px] sm:text-lg tracking-tight tabular-nums whitespace-nowrap',
           isNext
             ? 'text-[#0d5d44] dark:text-emerald-300 font-black'
             : isCurrent
@@ -131,7 +131,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
         onClick={onTogglePlay}
         aria-pressed={isPlaying}
         className={cn(
-          'w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer',
+          'w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 transition-all cursor-pointer',
           isPlaying
             ? 'bg-emerald-600 text-white animate-pulse'
             : isNext
@@ -150,7 +150,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
           onClick={onMarkDone}
           aria-pressed={isDone}
           className={cn(
-            'w-6 h-6 rounded-md flex items-center justify-center border transition-all cursor-pointer active:scale-90',
+            'w-6 h-6 rounded-md flex items-center justify-center shrink-0 border transition-all cursor-pointer active:scale-90',
             isDone
               ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
               : isNext
@@ -164,7 +164,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
         </button>
       ) : (
         // Keeps the bells of all six rows in one column.
-        <span className="w-6 h-6" aria-hidden="true" />
+        <span className="w-6 h-6 shrink-0" aria-hidden="true" />
       )}
 
       <button
@@ -172,7 +172,7 @@ export const PrayerTableRow: React.FC<PrayerTableRowProps> = ({
         onClick={onToggleAlert}
         aria-pressed={isAlertOn}
         className={cn(
-          'w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90',
+          'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer active:scale-90',
           isAlertOn
             ? isNext
               ? 'text-[#0d5d44] dark:text-emerald-300 hover:bg-emerald-200/70 dark:hover:bg-emerald-900/50'

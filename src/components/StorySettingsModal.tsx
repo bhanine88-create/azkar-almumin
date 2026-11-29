@@ -279,7 +279,7 @@ export const StorySettingsModal: React.FC<StorySettingsModalProps> = ({
                     </span>
                     <span
                       className={cn(
-                        'text-[10px] truncate max-w-full leading-none',
+                        'text-[10px] max-w-full leading-tight text-center break-words',
                         isSelected ? 'font-black' : cn('font-bold', modalMutedClass)
                       )}
                     >

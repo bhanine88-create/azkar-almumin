@@ -54,10 +54,10 @@ export const CityManagementCard: React.FC<CityManagementCardProps> = ({
   onDeleteSavedCity,
 }) => (
   <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/60 dark:border-emerald-800/50 rounded-2xl space-y-3 text-start">
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 min-w-0">
         <MapPin size={16} className="text-[#0d5d44] dark:text-emerald-400 shrink-0" />
-        <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{labels.title}</span>
+        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">{labels.title}</span>
       </div>
       <button
         type="button"
