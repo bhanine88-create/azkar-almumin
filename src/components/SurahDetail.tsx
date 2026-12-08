@@ -68,6 +68,7 @@ import { quranVocabulary, tajweedRules } from "../data/quranInteractions";
 import { STATIC_SURAHS } from "../utils/staticQuranData";
 import { SURAH_START_PAGES } from "../utils/quranUtils";
 import { isNativeMushafAvailable, openNativeMushaf, opensInNativeMushaf } from "../services/mushafNative";
+import { syncMushafReadingPosition } from "../services/khatmaService";
 import { Highlighter } from "lucide-react";
 import { PageTafsir } from "./PageTafsir";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
@@ -975,6 +976,13 @@ export const SurahDetail: React.FC = () => {
           timestamp: Date.now()
         };
         safeLocalStorageSetItem('believer_quran_last_read', JSON.stringify(lastReadData));
+        // Phase 6 khatma: a session opened from the Khatma section (?khatma=)
+        // records each page shown on that plan; ordinary reading follows the
+        // active plan only when its "sync with the mushaf" option is on.
+        if (!opensInNativeMushaf(mushafEdition)) {
+          const khatmaId = new URLSearchParams(location.search).get("khatma");
+          syncMushafReadingPosition(pageNum, { khatmaId: khatmaId || null, markPageRead: true });
+        }
       }
     }
   }, [surah, currentPageIndex, selectedAyah, extendedPages]);
