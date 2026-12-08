@@ -26,6 +26,7 @@ import { useTranslation } from '../i18n';
 import { useSmartNavigation } from '../lib/navigation';
 import { auth, db } from '../firebase';
 import { useAppStability } from '../services/stabilityManager';
+import { useAndroidBackClose } from '../hooks/useAndroidBackClose';
 import { useQuranSettings } from '../context/QuranSettingsContext';
 import { getNativeMushafState, openNativeMushaf, opensInNativeMushaf } from '../services/mushafNative';
 import { KHATMA_MUSHAF_NOTE, trackNativeKhatmaSession } from '../services/khatmaMushafBridge';
@@ -192,6 +193,10 @@ export const Khatma: React.FC = () => {
 
   // Create / Edit modal state
   const [showPlanModal, setShowPlanModal] = useState(false);
+  // Android Back closes the khatma's own overlays instead of leaving the page.
+  useAndroidBackClose(showPlanModal, () => setShowPlanModal(false));
+  useAndroidBackClose(showDuaModal && !showPlanModal, () => setShowDuaModal(false));
+  useAndroidBackClose(!!confirmDeleteId && !showPlanModal && !showDuaModal, () => setConfirmDeleteId(null));
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [formName, setFormName] = useState(() => t('p6m_default_form_name', 'ختمة التلاوة المباركة'));
   const [formCategory, setFormCategory] = useState<KhatmaCategory>('reading');
