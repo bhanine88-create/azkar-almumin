@@ -372,12 +372,19 @@ export async function renderCardViaCanvas({
   ctx.font = `700 22px "Tajawal", sans-serif`;
   ctx.fillText('شاركها تؤجر', 110, footerY + 30);
 
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error('Failed to export PNG blob'));
-    }, 'image/png', 1.0);
-  });
+  // toDataURL, not toBlob: in the Android WebView toBlob waits for idle time,
+  // which never comes while the app animates; on a Moto G Pure it took 13 s
+  // against 0.2 s for toDataURL.
+  return dataUrlToBlob(canvas.toDataURL('image/png'));
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',');
+  const mime = header.match(/data:([^;]+)/)?.[1] || 'image/png';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 export async function generateIslamicCardPngBlob(
