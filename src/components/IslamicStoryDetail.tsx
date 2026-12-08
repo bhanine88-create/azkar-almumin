@@ -18,9 +18,14 @@ import {
   BookmarkCheck,
   Award,
   SlidersHorizontal,
+  Copy,
+  List,
+  ChevronLeft,
+  ChevronRight,
+  Lightbulb,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { cn } from '../lib/utils';
+import { cn, copyTextToClipboard, triggerHaptic } from '../lib/utils';
 import { BackButton } from './ui/BackButton';
 import { shareContent } from '../lib/utils';
 import { ISLAMIC_STORIES } from '../data/islamicStories';
@@ -50,7 +55,18 @@ export const IslamicStoryDetail: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const { toggleFavoriteUnified, progress, addPoints, settings } = useAppContext();
-  const { t } = useTranslation(settings.appLanguage);
+  const { t, isRtl } = useTranslation(settings.appLanguage);
+  const [quizAnswer, setQuizAnswer] = useState<number | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const copyWithFeedback = async (key: string, text: string) => {
+    if (!(await copyTextToClipboard(text))) return;
+    triggerHaptic('light');
+    setCopiedKey(key);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopiedKey(null), 2000);
+  };
 
   // Font size state
   const [prefs, setPrefs] = useState<StoriesPreferences>(getStoriesPreferences);
@@ -77,9 +93,10 @@ export const IslamicStoryDetail: React.FC = () => {
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [celebrate, setCelebrate] = useState<boolean>(false);
 
-  const story = useMemo(() => {
-    return ISLAMIC_STORIES.find(s => s.id === id);
-  }, [id]);
+  const storyIndex = useMemo(() => ISLAMIC_STORIES.findIndex(s => s.id === id), [id]);
+  const story = storyIndex >= 0 ? ISLAMIC_STORIES[storyIndex] : undefined;
+  const prevStory = storyIndex > 0 ? ISLAMIC_STORIES[storyIndex - 1] : undefined;
+  const nextStory = storyIndex >= 0 && storyIndex < ISLAMIC_STORIES.length - 1 ? ISLAMIC_STORIES[storyIndex + 1] : undefined;
 
   const isFavorite = useMemo(() => {
     return (progress.favorites || []).some(fav => fav.id === id && fav.type === 'story');
@@ -92,7 +109,9 @@ export const IslamicStoryDetail: React.FC = () => {
     // Load completed state
     setIsCompleted(getTodayCompletedStoryIds().includes(story.id));
     setReflectionAnswer(null);
+    setQuizAnswer(null);
     setCelebrate(false);
+    document.querySelector('main')?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 
     // The app scrolls its <main>, rather than window. One passive listener and one frame.
     const main = document.querySelector('main');
@@ -161,7 +180,7 @@ export const IslamicStoryDetail: React.FC = () => {
       
       {/* Sticky Top Header */}
       <div className={cn("sticky top-0 z-40 border-b", themeDef.headerClass)}>
-        <div className="px-3 sm:px-4 py-3.5 flex items-center justify-between gap-2 max-w-4xl mx-auto">
+        <div className="px-3 sm:px-4 py-3.5 flex items-center justify-between gap-2 w-full">
           <div className="flex items-center gap-1 min-w-0">
             <BackButton />
             <span className={cn('text-xs font-black hidden sm:inline truncate', themeDef.mutedTextClass)}>{t('sq_story_details', 'تفاصيل القصة')}</span>
@@ -260,7 +279,7 @@ export const IslamicStoryDetail: React.FC = () => {
         <div className="absolute inset-0 bg-[url('/images/arabesque.png')] opacity-10 mix-blend-overlay"></div>
         <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none" />
         
-        <div className="max-w-4xl mx-auto relative z-10 space-y-4">
+        <div className="w-full relative z-10 space-y-3">
           <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-xl text-xs font-black shadow-sm border border-white/10 uppercase">
             <Icon size={12} />
             {t(`sq_cat_${story.category}`, categoryDetails.label)}
@@ -269,6 +288,12 @@ export const IslamicStoryDetail: React.FC = () => {
           <h1 dir="rtl" className="text-3xl sm:text-4xl md:text-5xl font-black leading-tight drop-shadow-md text-start">
             {story.title}
           </h1>
+          {(story.epithet || story.eraAndPlace) && (
+            <div dir="rtl" className="space-y-1 text-start">
+              {story.epithet && <p className="text-sm sm:text-base font-bold text-white/90">{story.epithet}</p>}
+              {story.eraAndPlace && <p className="text-xs font-bold text-white/75">{story.eraAndPlace}</p>}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 text-white/90 text-xs font-bold pt-2">
             <span className="flex items-center gap-1.5 bg-black/10 px-3 py-1.5 rounded-xl backdrop-blur-sm">
@@ -285,7 +310,7 @@ export const IslamicStoryDetail: React.FC = () => {
 
       {/* Main Content Area */}
 
-      <div className="px-4 sm:px-6 mt-6 max-w-4xl mx-auto space-y-6">
+      <div className="px-3 sm:px-6 mt-5 w-full space-y-5">
         
         {/* Story completed notification banner */}
         <AnimatePresence>
@@ -310,6 +335,84 @@ export const IslamicStoryDetail: React.FC = () => {
           className={cn("rounded-3xl p-4 sm:p-8 shadow-md border relative", themeDef.cardClass)}
         >
           {/* Main paragraphs */}
+          {story.chapters?.length ? (
+            <div
+              data-testid="story-reading-text" className="text-start space-y-5" dir="rtl"
+              style={{
+                fontSize: `${fontSize}px`,
+                lineHeight: LINE_SPACING_MAP[prefs.lineSpacing].value,
+                fontFamily: fontDef.cssFamily
+              }}
+            >
+              {story.summary && !prefs.focusMode && (
+                <p data-testid="story-summary" className={cn('rounded-2xl border px-4 py-3 text-[0.9em] font-bold', themeDef.ayahBoxClass)}>
+                  {story.summary}
+                </p>
+              )}
+
+              {story.chapters.length > 1 && !prefs.focusMode && (
+                <nav aria-label={t('p6s_chapters_index', 'فهرس الفصول')} className="space-y-2" style={{ fontSize: '14px', lineHeight: 1.5 }}>
+                  <p className={cn('flex items-center gap-1.5 text-xs font-black', themeDef.mutedTextClass)} dir={isRtl ? 'rtl' : 'ltr'}>
+                    <List size={14} /> {t('p6s_chapters_index', 'فهرس الفصول')}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {story.chapters.map((chapter) => (
+                      <button
+                        key={chapter.id}
+                        type="button"
+                        onClick={() => document.getElementById(`story-chapter-${chapter.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                        className={cn('rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer text-start', themeDef.cardClass, themeDef.cardHoverClass)}
+                      >
+                        {chapter.title}
+                      </button>
+                    ))}
+                  </div>
+                </nav>
+              )}
+
+              {story.chapters.map((chapter) => (
+                <section key={chapter.id} id={`story-chapter-${chapter.id}`} data-testid="story-chapter" className="scroll-mt-24 space-y-3">
+                  <h2 className={cn('text-[1.08em] font-black leading-snug', themeDef.accentTextClass)}>{chapter.title}</h2>
+                  {chapter.body.split('\n\n').map((para, i) => <p key={i}>{para}</p>)}
+                  {chapter.ayahText && (
+                    <div className={cn('rounded-2xl border-s-4 px-3 py-2.5', prefs.highlightVerses ? themeDef.ayahBoxClass : 'border-current/20')}>
+                      <p className={cn('font-extrabold', prefs.highlightVerses && themeDef.accentTextClass)}>﴿{chapter.ayahText}﴾</p>
+                      <div className="mt-1.5 flex items-center justify-between gap-2" style={{ fontSize: '12px', lineHeight: 1.4 }}>
+                        {chapter.ayahRef ? <span className={cn('font-bold', themeDef.mutedTextClass)}>{chapter.ayahRef}</span> : <span />}
+                        <button
+                          type="button"
+                          onClick={() => copyWithFeedback(`ayah-${chapter.id}`, `﴿${chapter.ayahText}﴾${chapter.ayahRef ? ` [${chapter.ayahRef}]` : ''}`)}
+                          className={cn('flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 font-bold cursor-pointer', themeDef.cardClass)}
+                        >
+                          {copiedKey === `ayah-${chapter.id}` ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedKey === `ayah-${chapter.id}` ? t('p6s_copied', 'تم النسخ') : t('p6s_copy_ayah', 'نسخ الآية')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              ))}
+
+              {story.lessons && story.lessons.length > 0 && (
+                <section data-testid="story-lessons" className={cn('rounded-2xl border p-4 space-y-2', themeDef.cardClass)}>
+                  <div className="flex items-center justify-between gap-2" style={{ fontSize: '14px', lineHeight: 1.5 }}>
+                    <h3 className="flex items-center gap-1.5 font-black" dir={isRtl ? 'rtl' : 'ltr'}><Lightbulb size={16} className="text-amber-500" />{t('p6s_lessons', 'دروس وعبر')}</h3>
+                    <button
+                      type="button"
+                      onClick={() => copyWithFeedback('lessons', `${story.title}\n\n${story.lessons!.map((l) => `• ${l}`).join('\n')}`)}
+                      className={cn('flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold cursor-pointer', themeDef.cardClass)}
+                    >
+                      {copiedKey === 'lessons' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'lessons' ? t('p6s_copied', 'تم النسخ') : t('p6s_copy_lessons', 'نسخ الدروس')}
+                    </button>
+                  </div>
+                  <ul className="space-y-1.5 list-disc ps-5 text-[0.92em]">
+                    {story.lessons.map((lesson, i) => <li key={i}>{lesson}</li>)}
+                  </ul>
+                </section>
+              )}
+            </div>
+          ) : (
           <div 
             data-testid="story-reading-text" className="text-start whitespace-pre-line" dir="rtl"
             style={{ 
@@ -325,9 +428,9 @@ export const IslamicStoryDetail: React.FC = () => {
                 <p 
                   key={i} 
                   className={cn(
-                    "mb-6", 
+                    "mb-4", 
                     isQuote && prefs.highlightVerses
-                      ? cn("p-5 rounded-2xl border-s-4 font-extrabold", themeDef.ayahBoxClass, themeDef.accentTextClass)
+                      ? cn("px-3 py-2.5 rounded-2xl border-s-4 font-extrabold", themeDef.ayahBoxClass, themeDef.accentTextClass)
                       : ""
                   )}
                 >
@@ -336,9 +439,17 @@ export const IslamicStoryDetail: React.FC = () => {
               );
             })}
           </div>
+          )}
 
           {/* Ending Advice Box */}
-          {prefs.showQuiz && <section data-testid="story-reflection" className={cn('mt-6 rounded-2xl border p-4 space-y-3', themeDef.ayahBoxClass)}>
+          {prefs.showQuiz && story.quiz && <section data-testid="story-quiz" className={cn('mt-6 rounded-2xl border p-4 space-y-3', themeDef.ayahBoxClass)}>
+            <h3 className="font-black">{t('p6s_quiz_title', 'سؤال للتدبر')}</h3>
+            <p dir="rtl" className="font-bold">{story.quiz.question}</p>
+            <div className="grid gap-2">{story.quiz.options.map((option, index) => <button type="button" key={index} dir="rtl" onClick={() => setQuizAnswer(index)} aria-pressed={quizAnswer === index} className={cn('border rounded-xl px-3 py-2 text-sm font-bold cursor-pointer text-start', quizAnswer === index ? (index === story.quiz!.correctIndex ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-rose-500/15 border-rose-500/40') : themeDef.cardClass)}>{option}</button>)}</div>
+            {quizAnswer !== null && <div role="status" className="space-y-1"><p className="font-bold">{t(quizAnswer === story.quiz.correctIndex ? 'sq_reflection_correct' : 'p6s_quiz_retry', quizAnswer === story.quiz.correctIndex ? 'أحسنت! إجابة صحيحة.' : 'إجابة غير صحيحة، حاول مرة أخرى.')}</p>{quizAnswer === story.quiz.correctIndex && story.quiz.explanation && <p dir="rtl" className="text-sm">{story.quiz.explanation}</p>}</div>}
+          </section>}
+
+          {prefs.showQuiz && !story.quiz && <section data-testid="story-reflection" className={cn('mt-6 rounded-2xl border p-4 space-y-3', themeDef.ayahBoxClass)}>
             <h3 className="font-black">{t('sq_reflection_question', 'إلى أي قسم تنتمي هذه القصة؟')}</h3>
             <div className="flex flex-wrap gap-2">{['prophets', 'companions', 'biography', 'quran', 'history', 'wisdom'].map(category => <button type="button" key={category} onClick={() => setReflectionAnswer(category)} aria-pressed={reflectionAnswer === category} className={cn('border rounded-xl px-3 py-2 text-sm font-bold cursor-pointer', reflectionAnswer === category ? themeDef.accentBgClass : themeDef.cardClass)}>{t(`sq_cat_${category}`)}</button>)}</div>
             {reflectionAnswer && <p role="status" className="font-bold">{t(reflectionAnswer === story.category ? 'sq_reflection_correct' : 'sq_reflection_retry', reflectionAnswer === story.category ? 'أحسنت! إجابة صحيحة.' : 'حاول مرة أخرى، واستعن بعنوان القصة ومضمونها.')}</p>}
@@ -375,6 +486,23 @@ export const IslamicStoryDetail: React.FC = () => {
             )}
           </div>
         </motion.div>
+
+        {(prevStory || nextStory) && (
+          <nav aria-label={t('p6s_more_stories', 'قصص أخرى')} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {prevStory ? (
+              <button type="button" data-testid="story-prev" onClick={() => navigate(`/stories/${prevStory.id}`, { replace: true })} className={cn('flex items-center gap-3 rounded-2xl border p-4 text-start cursor-pointer', themeDef.cardClass, themeDef.cardHoverClass)}>
+                {isRtl ? <ChevronRight size={20} className="shrink-0" /> : <ChevronLeft size={20} className="shrink-0" />}
+                <span className="min-w-0"><span className={cn('block text-xs font-bold', themeDef.mutedTextClass)}>{t('p6s_prev_story', 'القصة السابقة')}</span><span dir="rtl" className="block font-black leading-snug">{prevStory.title}</span></span>
+              </button>
+            ) : <span className="hidden sm:block" />}
+            {nextStory && (
+              <button type="button" data-testid="story-next" onClick={() => navigate(`/stories/${nextStory.id}`, { replace: true })} className={cn('flex items-center justify-between gap-3 rounded-2xl border p-4 text-start cursor-pointer', themeDef.cardClass, themeDef.cardHoverClass)}>
+                <span className="min-w-0"><span className={cn('block text-xs font-bold', themeDef.mutedTextClass)}>{t('p6s_next_story', 'القصة التالية')}</span><span dir="rtl" className="block font-black leading-snug">{nextStory.title}</span></span>
+                {isRtl ? <ChevronLeft size={20} className="shrink-0" /> : <ChevronRight size={20} className="shrink-0" />}
+              </button>
+            )}
+          </nav>
+        )}
       </div>
       <StorySettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} prefs={prefs} onChange={setPrefs} todayCompletedCount={todayCompleted} />
     </div>

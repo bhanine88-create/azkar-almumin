@@ -179,9 +179,9 @@ export const LINE_SPACING_MAP: Record<
   StoryLineSpacingId,
   { id: StoryLineSpacingId; label: string; value: number }
 > = {
-  compact: { id: 'compact', label: 'متقارب', value: 1.65 },
-  balanced: { id: 'balanced', label: 'متوازن', value: 1.95 },
-  relaxed: { id: 'relaxed', label: 'مريح جداً', value: 2.25 },
+  compact: { id: 'compact', label: 'متقارب', value: 1.55 },
+  balanced: { id: 'balanced', label: 'متوازن', value: 1.75 },
+  relaxed: { id: 'relaxed', label: 'مريح جداً', value: 1.95 },
 };
 
 export interface SmartStoryPreset {

@@ -68,11 +68,37 @@ export interface BaqiyatSalihat {
   lastUpdated: string;
 }
 
+export interface IslamicStoryChapter {
+  id: string;
+  title: string;
+  body: string;
+  ayahText?: string;
+  ayahRef?: string;
+}
+
+export interface IslamicStoryQuiz {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+}
+
 export interface IslamicStory {
   id: string;
   title: string;
   category: 'prophets' | 'companions' | 'biography' | 'quran' | 'wisdom' | 'history';
+  /** Plain text of the whole story: used for search, word count and reading time. */
   content: string;
+  /** Phase 6 chaptered stories (client package): rendered chapter by chapter when present. */
+  summary?: string;
+  epithet?: string;
+  eraAndPlace?: string;
+  mentionedIn?: string;
+  source?: string;
+  prophetOrder?: number;
+  chapters?: IslamicStoryChapter[];
+  lessons?: string[];
+  quiz?: IslamicStoryQuiz;
 }
 
 export interface UnifiedFavoriteItem {

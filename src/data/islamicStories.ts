@@ -1,6 +1,9 @@
 import { IslamicStory } from '../types';
+import { buildStory } from './storiesHelpers';
+import { STORIES_ENRICHMENTS } from './storiesEnrichments';
+import { BELOVED_CLASSIC_STORIES } from './belovedClassicStories';
 
-export const ISLAMIC_STORIES: IslamicStory[] = [
+const BASE_STORIES: IslamicStory[] = [
   {
     id: '1',
     title: 'قصة سيدنا إبراهيم عليه السلام',
@@ -272,3 +275,41 @@ export const ISLAMIC_STORIES: IslamicStory[] = [
     content: 'في ليلة الإسراء والمعراج، حدث لقاء إيماني عظيم لم يسبق له مثيل في تاريخ الكون، حيث جمع الله تعالى أنبياءه ورسله جميعاً من لدن آدم عليه السلام إلى عيسى عليه السلام في المسجد الأقصى المبارك لاستقبال الخاتم محمد ﷺ.\n\nتقدم جبريل عليه السلام برسول الله ﷺ ليصلي بجميع الأنبياء إماماً، في مشهد مهيب يجسد وحدة الدين الإلهي وأخوة الأنبياء العظيمة؛ فدينهم واحد وهو الإسلام والتوحيد، وشرائعهم متكاملة.\n\nقوله تعالى: "إِنَّ هَٰذِهِ أُمَّتُكُمْ أُمَّةً وَاحِدَةً وَأَنَا رَبُّكُمْ فَاعْبُدُونِ".\n\nأكد هذا اللقاء الخالد أن الأنبياء إخوة متحابون، يؤمن المسلم بهم جميعاً ويوقرهم ويحبهم دون تفريق، فكلهم مشاعل نور هدت البشرية إلى معرفة ربها وعبادته.'
   }
 ];
+
+/**
+ * Stories 48–50 exist in the client's library only as full chapter sets in the
+ * phase 6 enrichments; their titles and categories are given here.
+ */
+const ENRICHMENT_ONLY_STORIES: Pick<IslamicStory, 'id' | 'title' | 'category'>[] = [
+  { id: '48', title: 'سيدنا اليسع عليه السلام: التلميذ الأمين ووارث الدعوة', category: 'prophets' },
+  { id: '49', title: 'أويس القرني: البار بأمه الذي أوصى النبي ﷺ بطلب دعائه', category: 'companions' },
+  { id: '50', title: 'أصحاب الغار الثلاثة والصخرة التي انفرجت بصالح الأعمال', category: 'wisdom' },
+];
+
+/**
+ * The library (client phase 6): the original stories, 22 of them rewritten as
+ * full three-chapter stories, plus 15 new chaptered stories (48–62). Story ids
+ * never change, so favourites and reading history stay attached.
+ */
+export const ISLAMIC_STORIES: IslamicStory[] = [
+  ...BASE_STORIES,
+  ...ENRICHMENT_ONLY_STORIES.filter((s) => STORIES_ENRICHMENTS[s.id]).map((s): IslamicStory => ({ ...s, content: '' })),
+  ...BELOVED_CLASSIC_STORIES,
+].map((story: IslamicStory): IslamicStory => {
+  const patch = STORIES_ENRICHMENTS[story.id];
+  if (!patch) return story;
+  return buildStory({
+    id: story.id,
+    title: story.title,
+    category: story.category,
+    summary: patch.summary ?? story.summary,
+    epithet: story.epithet,
+    eraAndPlace: story.eraAndPlace,
+    mentionedIn: story.mentionedIn,
+    source: story.source,
+    prophetOrder: story.prophetOrder,
+    chapters: patch.chapters,
+    lessons: patch.lessons ?? story.lessons,
+    quiz: patch.quiz ?? story.quiz,
+  });
+});

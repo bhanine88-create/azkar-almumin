@@ -273,6 +273,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                      location.pathname.toLowerCase().includes('inspiration') ||
                      location.pathname.toLowerCase().includes('zad') ||
                      location.pathname.toLowerCase().includes('aqeedah') ||
+                     location.pathname.toLowerCase().startsWith('/stories') ||
                      window.location.hash.toLowerCase().includes('adhkar') || 
                      window.location.hash.toLowerCase().includes('quran') ||
                      window.location.hash.toLowerCase().includes('hadith') ||
@@ -282,7 +283,8 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                      window.location.hash.toLowerCase().includes('tasbih') ||
                      window.location.hash.toLowerCase().includes('inspiration') ||
                      window.location.hash.toLowerCase().includes('zad') ||
-                     window.location.hash.toLowerCase().includes('aqeedah');
+                     window.location.hash.toLowerCase().includes('aqeedah') ||
+                     window.location.hash.toLowerCase().includes('stories');
 
   const isSurahPage = Boolean(location.pathname.match(/^\/(quran|surah)\/\d+/));
   const isFullHeightPage = Boolean(
