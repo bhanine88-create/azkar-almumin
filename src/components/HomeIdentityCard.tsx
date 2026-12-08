@@ -9,10 +9,13 @@ import { TouchRippleOverlay, SmartTopHeaderStrip, SmartInteractiveTicker } from 
 
 /**
  * Keeps the two date columns side by side: when their natural width is larger
- * than the capsule, the row's font shrinks (down to 72%) through the
+ * than the capsule, the row's font shrinks (down to 60%) through the
  * --date-scale CSS variable. Written straight to the element so measuring never re-renders the
  * Home card.
  */
+/** Two short columns can shrink further than one long line could (Russian at 320 px needs ~0.66). */
+const MIN_DATE_SCALE = 0.6;
+
 function useFitDateRow(contentKey: string) {
   const rowRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -30,8 +33,8 @@ function useFitDateRow(contentKey: string) {
       // extra 1% absorbs sub-pixel rounding. The content is at least as wide
       // as the row (min-width: 100%), so "fits" is needed <= available.
       const ideal = needed <= available ? 1 : Math.floor((available / needed) * 100) / 100 - 0.01;
-      row.style.setProperty('--date-scale', String(Math.min(1, Math.max(0.72, ideal))));
-      return ideal >= 0.72;
+      row.style.setProperty('--date-scale', String(Math.min(1, Math.max(MIN_DATE_SCALE, ideal))));
+      return ideal >= MIN_DATE_SCALE;
     };
     const measure = () => {
       if (icon) icon.style.display = '';
