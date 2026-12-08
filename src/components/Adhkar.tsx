@@ -671,7 +671,7 @@ const DhikrCard = React.memo(({
           <p 
             style={{ fontSize: settings.adhkarFontSize }}
             className={cn(
-              "font-adhkar font-extrabold tracking-widest leading-loose text-center drop-shadow-sm transition-all duration-300 w-full",
+              "font-adhkar font-extrabold tracking-widest leading-[1.95] text-center drop-shadow-sm transition-all duration-300 w-full",
               theme.textColor || (theme.isLight ? "text-slate-800" : "text-slate-800 dark:text-slate-200")
             )}
           >
