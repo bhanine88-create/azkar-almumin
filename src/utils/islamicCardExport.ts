@@ -384,15 +384,22 @@ export async function generateIslamicCardPngBlob(
   element: HTMLElement | null,
   options: CardRenderOptions
 ): Promise<Blob> {
-  if (element) {
+  // In the Android app the DOM snapshot embeds every web font the app ships,
+  // which took 30 s or more (or never finished) on a Moto G Pure; the canvas
+  // renderer draws the same card at 1080 px in well under a second. In the
+  // browser the snapshot is kept, with a time limit before the canvas fallback.
+  if (element && !Capacitor.isNativePlatform()) {
     try {
       await new Promise((r) => setTimeout(r, 90));
-      const dataUrl = await toPng(element, {
-        quality: 1,
-        pixelRatio: 3,
-        cacheBust: true,
-        skipAutoScale: true,
-      });
+      const dataUrl = await Promise.race([
+        toPng(element, {
+          quality: 1,
+          pixelRatio: 3,
+          cacheBust: true,
+          skipAutoScale: true,
+        }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('DOM snapshot timed out')), 8000)),
+      ]);
       const res = await fetch(dataUrl);
       const blob = await res.blob();
       if (blob && blob.size > 2000) {
