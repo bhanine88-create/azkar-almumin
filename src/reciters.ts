@@ -1,4 +1,7 @@
+export { DEFAULT_RECITER_ID, DEFAULT_RECITER_MIGRATION_KEY } from './config/reciterDefaults';
+
 export const RECITERS = [
+  { id: 60, name: 'ياسر الدوسري', style: 'حفص', folder: 'Yasser_Ad-Dussary_128kbps', audioPath: 'yasser_ad-dussary', serverUrl: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', fallbackServerUrl: 'https://server11.mp3quran.net/yasser/' },
   { id: 56, name: 'عبدالله شعبان', style: 'حفص', surahUrls: {
     2: "https://archive.org/download/abdullah-ahmed-shaaban/002.mp3",
     12: "https://archive.org/download/abdullah-ahmed-shaaban/012.mp3",

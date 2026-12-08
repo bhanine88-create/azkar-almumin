@@ -8,9 +8,9 @@ import { useSmartHeroUpdate } from './smart-hero-update/useSmartHeroUpdate';
 import { TouchRippleOverlay, SmartTopHeaderStrip, SmartInteractiveTicker } from './smart-hero-update/SmartHeroOverlayAndTicker';
 
 /**
- * Keeps the two dates on one line: when their natural width is larger than the
- * capsule, the row's font shrinks (down to 72%) through the --date-scale CSS
- * variable. Written straight to the element so measuring never re-renders the
+ * Keeps the two date columns side by side: when their natural width is larger
+ * than the capsule, the row's font shrinks (down to 72%) through the
+ * --date-scale CSS variable. Written straight to the element so measuring never re-renders the
  * Home card.
  */
 function useFitDateRow(contentKey: string) {
@@ -27,8 +27,9 @@ function useFitDateRow(contentKey: string) {
       const available = row.clientWidth;
       const needed = content.scrollWidth;
       // Every size in the row is in em, so the width scales linearly; the
-      // extra 1% absorbs sub-pixel rounding.
-      const ideal = needed > 0 ? Math.floor((available / needed) * 100) / 100 - 0.01 : 1;
+      // extra 1% absorbs sub-pixel rounding. The content is at least as wide
+      // as the row (min-width: 100%), so "fits" is needed <= available.
+      const ideal = needed <= available ? 1 : Math.floor((available / needed) * 100) / 100 - 0.01;
       row.style.setProperty('--date-scale', String(Math.min(1, Math.max(0.72, ideal))));
       return ideal >= 0.72;
     };
@@ -110,12 +111,12 @@ export const HomeIdentityCard = React.memo(function HomeIdentityCard() {
                 // through to blur. It rendered nothing and still forced the
                 // WebView to read back and blur the backdrop on every frame the
                 // home screen scrolled.
-                // Phase 5: one compact row — Hijri · Gregorian side by side with a
-                // thin divider, never wrapping. The colours are unchanged. When
-                // the pair is wider than the capsule (long month names, narrow
-                // phones, large system font) the row's font scales down instead
-                // of wrapping; see useFitDateRow.
-                "navigation-card flex items-center justify-center rounded-xl px-2.5 py-1 min-h-[30px]",
+                // Phase 6 (client screenshot): two columns, the Hijri date at the
+                // start and the Gregorian at the end, each with its label under
+                // it. The colours are unchanged. When the pair is wider than the
+                // capsule (long month names, narrow phones, large system font)
+                // the font scales down instead of wrapping; see useFitDateRow.
+                "navigation-card flex items-center justify-center rounded-xl px-3 py-1.5 min-h-[44px]",
                 "border relative overflow-hidden shadow-[inset_0_1.5px_6px_rgba(255,255,255,0.4)]",
                 "cursor-pointer hover:opacity-95 active:scale-[0.98] transition-all select-none",
                 "bg-gradient-to-br", theme.capsuleBg
@@ -131,13 +132,20 @@ export const HomeIdentityCard = React.memo(function HomeIdentityCard() {
               <div ref={dateRowRef} className="relative z-10 flex min-w-0 w-full items-center justify-center overflow-hidden">
                 <div
                   ref={dateContentRef}
-                  className="inline-flex items-center gap-[0.5em] whitespace-nowrap leading-none text-white drop-shadow-md"
-                  style={{ fontSize: 'calc(14px * var(--date-scale, 1))' }}
+                  className="flex items-center justify-between gap-[1.1em] whitespace-nowrap text-white drop-shadow-md"
+                  style={{ fontSize: 'calc(15px * var(--date-scale, 1))', width: 'max-content', minWidth: '100%' }}
                 >
-                  <Calendar data-date-icon="" className="shrink-0 stroke-[2.75] opacity-90" style={{ width: '1em', height: '1em' }} aria-hidden="true" />
-                  <bdi className="font-black tracking-tight" title={t('hijri_date_title')}>{hijriDate}</bdi>
-                  <span className="shrink-0 w-px h-[1.05em] rounded-full bg-white/45" aria-hidden="true" />
-                  <bdi className="font-bold tracking-tight text-white/90" title={t('gregorian_title')}>{gregorianDate}</bdi>
+                  <div className="flex flex-col items-start gap-[0.3em] leading-none">
+                    <bdi className="font-black tracking-tight" data-testid="home-hijri-date">{hijriDate}</bdi>
+                    <span className="text-[0.7em] font-bold text-white/80">{t('hijri_date_title')}</span>
+                  </div>
+                  <div className="flex flex-col items-end gap-[0.3em] leading-none">
+                    <bdi className="font-black tracking-tight" data-testid="home-gregorian-date">{gregorianDate}</bdi>
+                    <span className="inline-flex items-center gap-[0.35em] text-[0.7em] font-bold text-white/80">
+                      {t('gregorian_title')}
+                      <Calendar data-date-icon="" className="shrink-0 stroke-[2.5]" style={{ width: '1.15em', height: '1.15em' }} aria-hidden="true" />
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

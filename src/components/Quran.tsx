@@ -21,6 +21,8 @@ import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemov
 import { useProgressiveList } from '../lib/useProgressiveList';
 import { useAppStability } from '../services/stabilityManager';
 import { MushafOpenCard } from './MushafOpenCard';
+import { ReciterSelect } from './quran/ReciterSelect';
+import { DEFAULT_RECITER_ID } from '../config/reciterDefaults';
 
 const QURAN_FONTS = [
   { id: 'Uthmanic Hafs', name: 'عثماني حفص' },
@@ -361,7 +363,7 @@ export const Quran: React.FC = () => {
   const [downloadedSurahs, setDownloadedSurahs] = useState<Record<number, boolean>>({});
   const [showRetry, setShowRetry] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { fontSize, setFontSize, theme, setTheme, fontFamily, setFontFamily, recitation, setRecitation, mushafEdition, setMushafEdition, bookmark, tafsirType, reciter } = useQuranSettings();
+  const { fontSize, setFontSize, theme, setTheme, fontFamily, setFontFamily, recitation, setRecitation, mushafEdition, setMushafEdition, bookmark, tafsirType, reciter, setReciter } = useQuranSettings();
   const { settings, progress, removeBookmark, toggleFavoriteUnified } = useAppContext();
   const [currentTab, setCurrentTab] = useState<'surahs' | 'favorites'>('surahs');
   const { t, isRtl } = useTranslation(settings.appLanguage);
@@ -407,7 +409,7 @@ export const Quran: React.FC = () => {
       );
       const list = await quranOfflineService.getDownloadedSurahsList(
         tafsirType || 'ar.muyassar', 
-        reciter || 1, 
+        reciter || DEFAULT_RECITER_ID, 
         recitation || 'hafs'
       );
       const states: Record<number, boolean> = { ...dbMap };
@@ -1506,6 +1508,7 @@ export const Quran: React.FC = () => {
                 </div>
 
                 <div className="p-6 overflow-y-auto custom-scrollbar flex-grow pb-12 space-y-8 min-h-[0]">
+                <ReciterSelect reciter={reciter} setReciter={setReciter} t={t} label={t('p6q_default_reciter', 'القارئ الافتراضي')} />
                 {/* Recitation */}
                 <div className="space-y-3">
                   <label className="text-xs font-black text-teal-600 dark:text-teal-400 uppercase tracking-widest flex items-center gap-2">

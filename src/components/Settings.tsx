@@ -10,7 +10,7 @@ import { AppIcon } from './ui/AppIcon';
 import { AccountDeletionModal } from './AccountDeletionModal';
 import { PermissionsExplainerModal } from './PermissionsExplainerModal';
 import { RateAndShareModal } from './RateAndShareModal';
-import { RECITERS } from '../reciters';
+import { RECITERS, DEFAULT_RECITER_ID } from '../reciters';
 import { useAppContext } from '../AppContext';
 import { useQuranSettings } from '../context/QuranSettingsContext';
 import { cn, checkInputSafety, sanitizeString, copyTextToClipboard, shareContent, triggerHaptic, normalizeCompleteDhikrText, completeDhikrList } from '../lib/utils';
@@ -20,7 +20,7 @@ import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import { NOTIFICATION_SOUNDS } from '../constants';
 import { RandomDhikrOverlayCard } from './RandomDhikrOverlayCard';
 import { SupportEmailCard } from './SupportEmailCard';
-import { SUPPORT_EMAIL, supportMailtoUrl } from '../config/contact';
+import { SUPPORT_EMAIL, supportMailtoUrl, FACEBOOK_PAGE_URL } from '../config/contact';
 import { MushafDownloader } from './MushafDownloader';
 import { TafsirDownloader } from './TafsirDownloader';
 import { OfflineManager } from './OfflineManager';
@@ -393,7 +393,7 @@ export const Settings: React.FC = () => {
 
   const executeResetOfficial = () => {
     resetSettings();
-    setReciter(7);
+    setReciter(DEFAULT_RECITER_ID);
     setTheme('light');
     if (setQuranFontFamily) setQuranFontFamily('Amiri');
     if (setTafsirType) setTafsirType('ar.muyassar');
@@ -2778,7 +2778,7 @@ export const Settings: React.FC = () => {
             </p>
             
             <div className="grid grid-cols-2 gap-3">
-              <a href="https://www.facebook.com/share/18WqMm9baA/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3.5 rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 hover:border-white/30 transition-all group shadow-sm">
+              <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3.5 rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 hover:border-white/30 transition-all group shadow-sm">
                 <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0 group-hover:scale-110 transition-transform shadow">
                   <Facebook size={18} />
                 </div>

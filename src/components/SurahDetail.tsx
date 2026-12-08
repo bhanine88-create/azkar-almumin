@@ -1686,6 +1686,11 @@ export const SurahDetail: React.FC = () => {
             `${(reciterData as any).serverUrl}${surahNumPadded}.mp3`,
           );
         }
+        if ((reciterData as any).fallbackServerUrl) {
+          sources.push(
+            `${(reciterData as any).fallbackServerUrl}${surahNumPadded}.mp3`,
+          );
+        }
 
         // Source 2: AlQuran Cloud (Primary)
         if (reciterData.alquranCloudId) {
@@ -1697,10 +1702,8 @@ export const SurahDetail: React.FC = () => {
         // Source 3: QuranicAudio (Fallback)
         if ((reciterData as any).audioPath) {
           sources.push(
-            `https://mirrors.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`,
-          );
-          sources.push(
             `https://download.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`,
+            `https://mirrors.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`,
           );
         }
 
@@ -3281,6 +3284,8 @@ export const SurahDetail: React.FC = () => {
           setKeepScreenAwake={setKeepScreenAwake}
           mushafZoom={mushafZoom}
           setMushafZoom={setMushafZoom}
+          reciter={reciter}
+          setReciter={setReciter}
           autoPlay={autoPlay}
           setAutoPlay={setAutoPlay}
           ayahRepeatCount={ayahRepeatCount}

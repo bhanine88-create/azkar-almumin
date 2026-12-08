@@ -64,6 +64,9 @@ const getAlternativeUrls = (track: GlobalTrack, currentUrl: string): string[] =>
       if ((reciter as any).serverUrl) {
          alts.push(`${(reciter as any).serverUrl}${surahNumPadded}.mp3`);
       }
+      if ((reciter as any).fallbackServerUrl) {
+         alts.push(`${(reciter as any).fallbackServerUrl}${surahNumPadded}.mp3`);
+      }
     }
   }
 

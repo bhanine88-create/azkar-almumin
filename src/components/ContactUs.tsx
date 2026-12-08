@@ -20,14 +20,15 @@ import {
   MessageCircle, 
   LifeBuoy, 
   Share2, 
-  AlertCircle
+  AlertCircle,
+  Facebook,
 } from 'lucide-react';
 import { BackButton } from './ui/BackButton';
 import { useAppContext } from '../AppContext';
 import { useTranslation } from '../i18n';
 import { cn } from '../lib/utils';
 import { useSmartNavigation } from '../lib/navigation';
-import { SUPPORT_EMAIL, openSupportEmail } from '../config/contact';
+import { SUPPORT_EMAIL, openSupportEmail, FACEBOOK_PAGE_URL } from '../config/contact';
 import { SupportEmailCard } from './SupportEmailCard';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
 
@@ -260,6 +261,24 @@ ${includeSystemInfo ? `\n--- معلومات الجهاز والبيئة ---\nا�
               <div className="text-[9px] text-slate-400 truncate">{t('fast_direct_support', 'دعم سريع مباشر')}</div>
             </div>
           </button>
+
+          <a
+            href={FACEBOOK_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              "col-span-2 sm:col-span-3 flex items-center gap-2.5 p-3 rounded-xl bg-[#1877F2]/5 dark:bg-[#1877F2]/10 border border-[#1877F2]/25 hover:border-[#1877F2]/60 shadow-sm transition-all group",
+              isRtl ? "text-right" : "text-left"
+            )}
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#1877F2] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Facebook size={16} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{t('p6c_facebook_page', 'صفحة التطبيق على فيسبوك')}</div>
+              <div className="text-[9px] text-slate-500 dark:text-slate-400 truncate">{t('p6c_facebook_page_desc', 'تابع جديد التطبيق وشاركنا رأيك')}</div>
+            </div>
+          </a>
         </div>
 
         {/* Contact Form Container */}

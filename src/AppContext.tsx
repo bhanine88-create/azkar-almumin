@@ -15,6 +15,7 @@ import { loadAllDownloadedFontsOnStartup } from './services/fontService';
 import { adhkarNotificationController } from './services/adhkarNotificationController';
 import { migrateAdhkarPresentation } from './services/adhkarPresentationDefaults';
 import { usePersonalAwrad } from './services/usePersonalAwrad';
+import { DEFAULT_RECITER_ID, DEFAULT_RECITER_MIGRATION_KEY } from './config/reciterDefaults';
 import { personalDayKey } from './services/personalAwradState';
 
 interface AppContextType extends ReturnType<typeof usePersonalAwrad> {
@@ -501,7 +502,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
 
           if (!safeLocalStorageGetItem('quran-reciter')) {
-            safeLocalStorageSetItem('quran-reciter', '7');
+            safeLocalStorageSetItem('quran-reciter', String(DEFAULT_RECITER_ID));
           }
 
           const existingWidgets = safeLocalStorageGetItem('home_widgets_config');
@@ -1725,7 +1726,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeLocalStorageSetItem('believer_settings_v30_official', 'true');
     safeLocalStorageSetItem('believer_settings_v29_official', 'true');
     safeLocalStorageSetItem('believer_settings_v28_official', 'true');
-    safeLocalStorageSetItem('quran-reciter', '7');
+    safeLocalStorageSetItem('quran-reciter', String(DEFAULT_RECITER_ID));
+    safeLocalStorageSetItem(DEFAULT_RECITER_MIGRATION_KEY, 'true');
     setHomeWidgets(defaultWidgets);
     safeLocalStorageSetItem('home_widgets_config', JSON.stringify(defaultWidgets.map(w => ({ id: w.id, isVisible: w.isVisible }))));
   }, [defaultWidgets]);

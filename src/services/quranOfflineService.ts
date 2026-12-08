@@ -218,13 +218,17 @@ export const quranOfflineService = {
       sources.push(`${(reciterData as any).serverUrl}${surahNumPadded}.mp3`);
     }
 
+    if ((reciterData as any).fallbackServerUrl) {
+      sources.push(`${(reciterData as any).fallbackServerUrl}${surahNumPadded}.mp3`);
+    }
+
     if (reciterData.alquranCloudId) {
       sources.push(`https://cdn.islamic.network/quran/audio-surah/128/${reciterData.alquranCloudId}/${surahNumber}.mp3`);
     }
 
     if ((reciterData as any).audioPath) {
-      sources.push(`https://mirrors.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`);
       sources.push(`https://download.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`);
+      sources.push(`https://mirrors.quranicaudio.com/quran/${(reciterData as any).audioPath}/${surahNumPadded}.mp3`);
     }
 
     if (sources.length === 0) {

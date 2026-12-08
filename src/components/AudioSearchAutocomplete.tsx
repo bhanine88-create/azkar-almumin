@@ -21,6 +21,7 @@ interface AudioSearchAutocompleteProps {
 
 // Popular suggested search keywords for instant 1-tap autocomplete
 const POPULAR_SEARCHES = [
+  'ياسر الدوسري',
   'عثمان الخميس',
   'مشاري الخراز',
   'محمد حسان',

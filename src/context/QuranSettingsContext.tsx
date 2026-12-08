@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem,  } from "../utils/storage";
+import { DEFAULT_RECITER_ID, DEFAULT_RECITER_MIGRATION_KEY } from "../config/reciterDefaults";
 
 export type Theme = 'light' | 'dark' | 'sepia' | 'parchment' | 'sand' | 'slate' | 'creamyNight';
 export type ReadingMode = 'vertical' | 'horizontal';
@@ -206,9 +207,19 @@ export const QuranSettingsProvider: React.FC<{ children: ReactNode }> = ({ child
   });
   const [reciter, setReciter] = useState(() => {
     try {
-      return Number(safeLocalStorageGetItem('quran-reciter')) || 7;
+      const saved = safeLocalStorageGetItem('quran-reciter');
+      // Client phase 6: Yasser Al-Dosari becomes the default once, for users
+      // still on the old default (7) or with no choice; a chosen reciter stays.
+      if (!safeLocalStorageGetItem(DEFAULT_RECITER_MIGRATION_KEY)) {
+        safeLocalStorageSetItem(DEFAULT_RECITER_MIGRATION_KEY, 'true');
+        if (!saved || saved === '7') {
+          safeLocalStorageSetItem('quran-reciter', String(DEFAULT_RECITER_ID));
+          return DEFAULT_RECITER_ID;
+        }
+      }
+      return Number(saved) || DEFAULT_RECITER_ID;
     } catch (e) {
-      return 7;
+      return DEFAULT_RECITER_ID;
     }
   });
   const [autoPlay, setAutoPlay] = useState(() => {

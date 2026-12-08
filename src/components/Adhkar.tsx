@@ -582,7 +582,7 @@ const DhikrCard = React.memo(({
         />
       )}
       <div className={cn(
-        "px-4 py-3 pb-2.5 border-b/[0.3] flex items-center justify-between rounded-t-2xl relative",
+        "px-4 py-2.5 pb-2 border-b/[0.3] flex items-center justify-between rounded-t-2xl relative",
         "bg-transparent border-black/[0.06] dark:border-white/[0.06]"
       )}>
         <div className={cn("flex items-center gap-3", isSpecialTitle && "w-full justify-center")}>
@@ -667,7 +667,7 @@ const DhikrCard = React.memo(({
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center relative overflow-y-auto custom-scrollbar">
-        <div className="px-3 md:px-6 py-6 relative w-full h-full flex items-center justify-center">
+        <div className="px-3 md:px-6 py-5 relative w-full h-full flex items-center justify-center">
           <p 
             style={{ fontSize: settings.adhkarFontSize }}
             className={cn(
@@ -734,7 +734,7 @@ const DhikrCard = React.memo(({
             />
           )}
           
-          <div className="relative z-10 flex items-center justify-between px-3 md:px-6 py-3">
+          <div className="relative z-10 flex items-center justify-between px-3 md:px-6 py-2.5">
             <span className="font-bold text-base md:text-lg drop-shadow-md text-white">
               {isFinished ? t('dhikr_completed') : count === 0 ? t('press_to_start') : `${t('remaining')}: ${item.count - count}`}
             </span>

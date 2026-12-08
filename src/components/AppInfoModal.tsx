@@ -6,7 +6,7 @@ import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 import { shareContent } from '../lib/utils';
 import { GOOGLE_PLAY_URL, openGooglePlay } from '../lib/appLinks';
-import { SUPPORT_EMAIL, supportMailtoUrl } from '../config/contact';
+import { SUPPORT_EMAIL, supportMailtoUrl, FACEBOOK_PAGE_URL } from '../config/contact';
 
 interface AppInfoModalProps {
   isOpen: boolean;
@@ -111,7 +111,7 @@ export const AppInfoModal: React.FC<AppInfoModalProps> = ({ isOpen, onClose }) =
                   <span className="h-[1px] flex-1 bg-slate-200 dark:bg-slate-700" />
                 </div>
                 <div className="flex justify-center gap-3">
-                  <a href="https://www.facebook.com/share/18WqMm9baA/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full flex items-center justify-center bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 hover:scale-110 transition-transform shadow-sm">
+                  <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full flex items-center justify-center bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 hover:scale-110 transition-transform shadow-sm">
                     <Facebook size={18} />
                   </a>
                   <a href="https://www.instagram.com/azkar.almumin?igsh=dzJ6dHF4d3plbWk2" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full flex items-center justify-center bg-pink-50 text-pink-600 dark:bg-pink-900/30 dark:text-pink-400 hover:scale-110 transition-transform shadow-sm">

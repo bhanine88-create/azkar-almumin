@@ -50,6 +50,14 @@ export function getSurahAudioFallbacks(reciter: any, surahNumber: number, primar
     }
   }
 
+  // A second mp3quran mirror for reciters that have one
+  if (reciter.fallbackServerUrl) {
+    const fUrl = `${reciter.fallbackServerUrl}${surahNumPadded}.mp3`;
+    if (fUrl !== primaryUrl && !fallbacks.includes(fUrl)) {
+      fallbacks.push(fUrl);
+    }
+  }
+
   // If primary was serverUrl, add audioPath as fast fallback
   if (reciter.audioPath) {
     const aUrl = `https://download.quranicaudio.com/quran/${reciter.audioPath}/${surahNumPadded}.mp3`;

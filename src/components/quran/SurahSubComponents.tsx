@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Settings2, BookOpen, Volume2, BrainCircuit, Palette, AlignRight, Check, Lightbulb, Sparkles, Play, Pause, Copy, Share2, Maximize2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { ReciterSelect } from './ReciterSelect';
 
 // Memoized Settings Modal for Surah Detail
 export const SettingsModal = React.memo(({ 
@@ -21,6 +22,8 @@ export const SettingsModal = React.memo(({
   setKeepScreenAwake,
   mushafZoom = 105,
   setMushafZoom,
+  reciter,
+  setReciter,
 }: any) => {
   if (!isOpen) return null;
 
@@ -67,11 +70,11 @@ export const SettingsModal = React.memo(({
         {/* Tabs */}
         <div className="flex overflow-x-auto custom-scrollbar-hide border-b border-black/5 dark:border-white/5 bg-slate-50/50 dark:bg-slate-900/50 px-4 pt-4 gap-2 shrink-0">
           {[
-            { id: "reading", label: "القراءة", icon: BookOpen },
-            { id: "audio", label: "الصوتيات", icon: Volume2 },
-            { id: "memorization", label: "الحفظ", icon: BrainCircuit },
-            { id: "appearance", label: "المظهر", icon: Palette },
-            { id: "tafsir", label: "التفسير", icon: AlignRight },
+            { id: "reading", label: t("p6q_tab_reading", "القراءة"), icon: BookOpen },
+            { id: "audio", label: t("p6q_tab_audio", "الصوتيات"), icon: Volume2 },
+            { id: "memorization", label: t("p6q_tab_memorization", "الحفظ"), icon: BrainCircuit },
+            { id: "appearance", label: t("p6q_tab_appearance", "المظهر"), icon: Palette },
+            { id: "tafsir", label: t("p6q_tab_tafsir", "التفسير"), icon: AlignRight },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -231,7 +234,11 @@ export const SettingsModal = React.memo(({
               </div>
             </motion.div>
           )}
-          {/* Add other tabs content here if needed, or keep it minimal for performance */}
+          {activeTab === "audio" && reciter != null && setReciter && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+              <ReciterSelect reciter={reciter} setReciter={setReciter} t={t} />
+            </motion.div>
+          )}
         </div>
       </motion.div>
     </div>

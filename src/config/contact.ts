@@ -1,3 +1,6 @@
+/** The app's official Facebook page (client phase 6). */
+export const FACEBOOK_PAGE_URL = 'https://www.facebook.com/share/1EFoc8XYDQ/';
+
 /** The app's one official address for support, feedback and privacy requests. */
 export const SUPPORT_EMAIL = 'azkaralmumin.support@gmail.com';
 

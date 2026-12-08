@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { FACEBOOK_PAGE_URL } from '../config/contact';
 import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {  Home,  Fingerprint, Settings, Award, User, X, CheckCircle2, Crown, Trophy, Calendar, CreditCard, Sun, Moon,  ChevronRight, BellRing,  HandHeart, Code, Clock, LayoutGrid, Book, Sunrise, Menu, BookOpenText, Compass, Headphones, Users, Target, Scroll, Download, LifeBuoy, Palette, Check, Scale, Facebook, Instagram, Twitter, Send, Globe, BarChart3, Eye, EyeOff, GripVertical, Droplets , Sparkles, Heart, BookOpen, Shield } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValue, useDragControls, Reorder, type PanInfo } from 'motion/react';
@@ -1768,7 +1769,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                 {/* Social Buttons 4-Column Modern Grid */}
                 <div className="grid grid-cols-4 gap-2">
                   <a
-                    href="https://www.facebook.com/share/18WqMm9baA/"
+                    href={FACEBOOK_PAGE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="group flex flex-col items-center justify-center p-2 rounded-xl bg-blue-600/15 border border-blue-500/25 hover:bg-blue-600 hover:border-blue-500 transition-all duration-300 shadow-sm active:scale-95 cursor-pointer"
