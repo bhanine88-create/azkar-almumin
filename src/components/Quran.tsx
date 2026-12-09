@@ -21,6 +21,7 @@ import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemov
 import { useProgressiveList } from '../lib/useProgressiveList';
 import { useAppStability } from '../services/stabilityManager';
 import { MushafOpenCard } from './MushafOpenCard';
+import { QuranTranslationCard } from './QuranTranslationCard';
 import { ReciterSelect } from './quran/ReciterSelect';
 import { DEFAULT_RECITER_ID } from '../config/reciterDefaults';
 
@@ -728,6 +729,7 @@ export const Quran: React.FC = () => {
         </header>
 
         {!search && <MushafOpenCard t={t} language={settings.appLanguage} isRtl={isRtl} />}
+        {!search && <QuranTranslationCard t={t} isRtl={isRtl} />}
 
         {/* Vertical Side Menu (Drawer) */}
         {typeof document !== 'undefined' && createPortal(

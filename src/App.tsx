@@ -72,6 +72,7 @@ const FastingTracker = lazyRetry(() => import('./components/FastingTracker'), 'F
 const IslamicFontStudio = lazyRetry(() => import('./components/IslamicFontStudio').then(m => ({ default: m.IslamicFontStudio })), 'IslamicFontStudio');
 const HeartFeelingsPage = lazyRetry(() => import('./components/HeartFeelingsPage'), 'HeartFeelingsPage');
 const AqeedahHub = lazyRetry(() => import('./components/AqeedahHub'), 'AqeedahHub');
+const QuranTranslationReader = lazyRetry(() => import('./components/QuranTranslationReader'), 'QuranTranslationReader');
 const FastingFiqhHub = lazyRetry(() => import('./components/FastingFiqhHub'), 'FastingFiqhHub');
 const HajjUmrahHub = lazyRetry(() => import('./components/HajjUmrahHub'), 'HajjUmrahHub');
 
@@ -381,6 +382,8 @@ export default function App() {
                           <Route path="ruqyah-audio" element={<SafeUnmount componentName="RuqyahAudioHub"><RuqyahAudioHub /></SafeUnmount>} />
                           <Route path="library" element={<Library />} />
                           <Route path="aqeedah" element={<SafeUnmount componentName="AqeedahHub"><AqeedahHub /></SafeUnmount>} />
+                          <Route path="quran-translation" element={<SafeUnmount componentName="QuranTranslationReader"><QuranTranslationReader /></SafeUnmount>} />
+                          <Route path="quran-translation/:sura" element={<SafeUnmount componentName="QuranTranslationReader"><QuranTranslationReader /></SafeUnmount>} />
                           <Route path="fasting-fiqh" element={<SafeUnmount componentName="FastingFiqhHub"><FastingFiqhHub /></SafeUnmount>} />
                           <Route path="hajj-umrah" element={<SafeUnmount componentName="HajjUmrahHub"><HajjUmrahHub /></SafeUnmount>} />
                           <Route path="hadith-qudsi" element={<SafeUnmount componentName="HadithQudsi"><HadithQudsi /></SafeUnmount>} />
