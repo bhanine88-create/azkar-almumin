@@ -1,6 +1,6 @@
 import { BackButton } from './ui/BackButton';
 import React, { useMemo, useCallback } from 'react';
-import { BookOpen, Lightbulb, Droplets, MessageCircle, Star, History, Scroll, Sparkles, Activity, Quote, Fingerprint, Crown, Moon, Headphones, ShieldCheck } from 'lucide-react';
+import { BookOpen, Lightbulb, Droplets, MessageCircle, Star, History, Scroll, Sparkles, Activity, Quote, Fingerprint, Crown, Moon, Headphones, ShieldCheck, Scale, Landmark } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { useAppContext } from '../AppContext';
 import { cn } from '../lib/utils';
@@ -92,6 +92,22 @@ const Library: React.FC = () => {
       title: t('aqeedah_title') || "العقيدة الصحيحة",
       subtitle: t('aqeedah_subtitle') || "أركان الإيمان، حماية التوحيد، وفقه الأسماء والصفات وفق منهج أهل السنة",
       icon: <ShieldCheck size={24} />,
+      color: "from-[#063b28] via-[#04281b] to-[#021810]",
+      shadow: "shadow-lg shadow-emerald-950/50",
+    },
+    {
+      to: "/fasting-fiqh",
+      title: t('p7l_fasting_fiqh_title', 'فقه الصيام وأحكامه'),
+      subtitle: t('p7l_fasting_fiqh_subtitle', 'المفطرات والنوازل، القضاء والفدية، وزكاة الفطر'),
+      icon: <Scale size={24} />,
+      color: "from-[#063b28] via-[#04281b] to-[#021810]",
+      shadow: "shadow-lg shadow-emerald-950/50",
+    },
+    {
+      to: "/hajj-umrah",
+      title: t('p7l_hajj_umrah_title', 'مناسك الحج والعمرة'),
+      subtitle: t('p7l_hajj_umrah_subtitle', 'صفة العمرة والحج، عدّاد الطواف والسعي، وحقيبة الاستعداد'),
+      icon: <Landmark size={24} />,
       color: "from-[#063b28] via-[#04281b] to-[#021810]",
       shadow: "shadow-lg shadow-emerald-950/50",
     },

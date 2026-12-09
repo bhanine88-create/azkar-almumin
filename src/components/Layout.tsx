@@ -273,6 +273,8 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
                      location.pathname.toLowerCase().includes('inspiration') ||
                      location.pathname.toLowerCase().includes('zad') ||
                      location.pathname.toLowerCase().includes('aqeedah') ||
+                     location.pathname.toLowerCase().startsWith('/fasting-fiqh') ||
+                     location.pathname.toLowerCase().startsWith('/hajj-umrah') ||
                      location.pathname.toLowerCase().startsWith('/stories') ||
                      window.location.hash.toLowerCase().includes('adhkar') || 
                      window.location.hash.toLowerCase().includes('quran') ||
@@ -298,7 +300,9 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
     location.pathname.startsWith("/ruqyah-audio") ||
     location.pathname.startsWith("/names") ||
     location.pathname.startsWith("/hadith-qudsi") ||
-    location.pathname.startsWith("/aqeedah")
+    location.pathname.startsWith("/aqeedah") ||
+    location.pathname.startsWith("/fasting-fiqh") ||
+    location.pathname.startsWith("/hajj-umrah")
   );
 
   const hideBottomNav = location.pathname !== '/';

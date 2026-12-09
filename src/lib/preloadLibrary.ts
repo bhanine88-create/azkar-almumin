@@ -29,6 +29,8 @@ export function preloadAudioLibraryRoutes() {
 
 const libraryRouteLoaders: Record<string, () => Promise<unknown>> = {
   '/aqeedah': () => import('../components/AqeedahHub'),
+  '/fasting-fiqh': () => import('../components/FastingFiqhHub'),
+  '/hajj-umrah': () => import('../components/HajjUmrahHub'),
   '/audio-library': () => import('../components/AudioLibraryHub'),
   '/names': () => import('../components/NamesOfAllah'),
   '/sunnah-hadith/daily': () => import('../components/IndependentHadith'),
