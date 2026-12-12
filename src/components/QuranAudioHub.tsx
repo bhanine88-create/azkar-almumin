@@ -35,6 +35,10 @@ export const QuranAudioHub: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredReciters = RECITERS.filter(r => smartReciterMatch(r, searchQuery));
+  const favoriteReciterIds = new Set([
+    ...(progress.favoriteReciters || []),
+    ...(progress.favorites || []).filter(fav => fav.type === 'reciter').map(fav => Number(fav.id)),
+  ]);
 
   // 54 reciter cards on entry. See useProgressiveList.
   const visibleReciterCount = useProgressiveList(filteredReciters.length, 16);
@@ -218,9 +222,9 @@ export const QuranAudioHub: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-3 relative z-10">
-            {(progress.favoriteReciters || []).length > 0 && (
+            {favoriteReciterIds.size > 0 && (
               <div className="bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm animate-pulse">
-                {t('qa_reciters_count', '{{count}} قراء', { count: (progress.favoriteReciters || []).length })}
+                {t('qa_reciters_count', '{{count}} قراء', { count: favoriteReciterIds.size })}
               </div>
             )}
             <div className="w-10 h-10 rounded-full bg-white/50 dark:bg-slate-800/50 flex items-center justify-center text-amber-600 group-hover:-translate-x-1 transition-transform">
@@ -290,7 +294,7 @@ export const QuranAudioHub: React.FC = () => {
             if (!aFav && bFav) return 1;
             return 0;
           }).slice(0, visibleReciterCount).map((r, idx) => {
-            const isFavorite = (progress.favorites || []).some(fav => fav.id === String(r.id) && fav.type === 'reciter');
+            const isFavorite = favoriteReciterIds.has(r.id);
             return (
               <div
                 key={`reciter-hub-${r.id}-${idx}`}

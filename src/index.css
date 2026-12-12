@@ -148,6 +148,7 @@ html:lang(bn) * {
    card and its Arabic text on the same paint surface throughout that gesture. */
 .navigation-card {
   min-width: 0;
+  isolation: isolate;
   transition-property: color, background-color, border-color;
 }
 
@@ -173,7 +174,7 @@ html:lang(bn) * {
   a 200ms repaint of the tapped element and everything behind it. What is left
   animates on the compositor.
 */
-button, a, [role="button"] {
+button:not(.navigation-card), a:not(.navigation-card), [role="button"]:not(.navigation-card) {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, transform;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 200ms;

@@ -69,17 +69,17 @@ export function LearningSectionCards({
           <div
             key={card.route}
             className={cn(
-              "relative min-w-0 rounded-[28px] border-2 border-white/90 overflow-hidden bg-gradient-to-br shadow-xl shadow-slate-900/25",
+              "relative isolate min-w-0 rounded-[28px] border-2 border-white/90 overflow-hidden bg-gradient-to-br shadow-xl shadow-slate-900/25",
               card.gradient
             )}
           >
             <Link
               to={card.route}
               data-testid={card.testId}
-              className="navigation-card relative min-h-[180px] sm:min-h-[210px] h-full p-3 pt-5 flex flex-col items-center justify-center gap-2 text-center text-white active:scale-[0.98] transition-transform"
+              className="navigation-card isolate relative min-h-[180px] sm:min-h-[210px] h-full p-3 pt-5 flex flex-col items-center justify-center gap-2 text-center text-white transition-colors duration-200"
             >
               <div
-                className="absolute inset-0 opacity-[0.07] mix-blend-overlay pointer-events-none"
+                className="absolute inset-0 opacity-[0.06] pointer-events-none"
                 style={{ backgroundImage: "url('/images/arabesque.png')" }}
               />
               <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 border border-white/30 flex items-center justify-center">

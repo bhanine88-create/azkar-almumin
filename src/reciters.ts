@@ -77,9 +77,9 @@ export const RECITERS = [
   { id: 23, name: 'صلاح بوخاطر', style: 'حفص', folder: 'Salaah_AbdulRahman_Bukhatir_128kbps', alquranCloudId: 'ar.salaahabdulrahmanbukhatir', audioPath: 'salaah_bukhaatir', serverUrl: 'https://server8.mp3quran.net/bu_khtr/' },
   // Remove missing warsh paths from quranicaudio to prevent 404s
   { id: 11, name: 'ياسين الجزائري', style: 'ورش', folder: 'warsh/warsh_yassin_al_jazaery_64kbps', alquranCloudId: 'ar.yassinaljazairi' },
-  { id: 12, name: 'إبراهيم الدوسري', style: 'ورش', folder: 'warsh/warsh_ibrahim_aldosary_128kbps', alquranCloudId: 'ar.ibrahimaldosary' },
+  { id: 12, name: 'إبراهيم الدوسري', style: 'ورش', folder: 'warsh/warsh_ibrahim_aldosary_128kbps', serverUrl: 'https://cdn.mp3quran.net/audio/ibrahim-dosari/r1/' },
   // Husary warsh from quranicaudio if available
-  { id: 20, name: 'محمود خليل الحصري', style: 'ورش', folder: 'warsh/warsh_husary_64kbps', alquranCloudId: 'ar.husary', audioPath: 'mahmood_khaleel_al-husaree_doori' },
+  { id: 20, name: 'محمود خليل الحصري', style: 'ورش', folder: 'warsh/warsh_husary_64kbps', serverUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r3/' },
   { id: 21, name: 'عبد الباسط عبد الصمد', style: 'ورش', folder: 'warsh/warsh_abdul_basit_128kbps', alquranCloudId: 'ar.abdulbasitmurattal', audioPath: 'abdulbaset_warsh' },
   { id: 24, name: 'العيون الكوشي', style: 'ورش', folder: 'Ouyoun_Al_Koushi_128kbps', alquranCloudId: 'ar.ouyoonalkoushi', serverUrl: 'https://server11.mp3quran.net/koshi/' },
   { id: 25, name: 'عبد العزيز الأحمد', style: 'حفص', folder: 'Abdulaziz_AlAhmad_128kbps', alquranCloudId: 'ar.abdulazizalahmad', audioPath: 'abdul_aziz_al-ahmad', serverUrl: 'https://server11.mp3quran.net/a_ahmed/' },
@@ -90,7 +90,7 @@ export const RECITERS = [
   { id: 29, name: 'فارس عباد', style: 'حفص', alquranCloudId: 'ar.faresabbad', audioPath: 'fares', serverUrl: 'https://server8.mp3quran.net/frs_a/' },
   { id: 30, name: 'خالد الجليل', style: 'حفص', alquranCloudId: 'ar.khalidaljalil', serverUrl: 'https://server10.mp3quran.net/jleel/' },
   { id: 31, name: 'عبد الرحمن الجريذي', style: 'حفص', alquranCloudId: 'ar.abdulrahmanaljuraizi' },
-  { id: 32, name: 'محمد صالح عالم شاه', style: 'حفص', alquranCloudId: 'ar.mohamedsalehalamshah' },
+  { id: 32, name: 'محمد صالح عالم شاه', style: 'حفص', serverUrl: 'https://cdn.mp3quran.net/audio/muhammad-shah/r1/' },
   { id: 33, name: 'نبيل الرفاعي', style: 'حفص', alquranCloudId: 'ar.nabilrifai', serverUrl: 'https://server9.mp3quran.net/nabil/' },
   { id: 34, name: 'عبد الله كامل', style: 'حفص', alquranCloudId: 'ar.abdullahkamel', serverUrl: 'https://server16.mp3quran.net/kamel/Rewayat-Hafs-A-n-Assem/' },
   { id: 35, name: 'عبد المحسن الحارثي', style: 'حفص', alquranCloudId: 'ar.abdulmohsenalharthy' },

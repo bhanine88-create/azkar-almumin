@@ -21,8 +21,11 @@ export const FavoriteRecitersPage: React.FC = () => {
     preloadAudioLibraryRoutes();
   }, []);
 
-  const favoriteIds = progress.favoriteReciters || [];
-  const favoriteReciters = RECITERS.filter(r => favoriteIds.includes(r.id))
+  const favoriteIds = new Set([
+    ...(progress.favoriteReciters || []),
+    ...(progress.favorites || []).filter(fav => fav.type === 'reciter').map(fav => Number(fav.id)),
+  ]);
+  const favoriteReciters = RECITERS.filter(r => favoriteIds.has(r.id))
     .filter(r => smartReciterMatch(r, searchQuery));
 
   return (
@@ -45,7 +48,7 @@ export const FavoriteRecitersPage: React.FC = () => {
 
       <div className="max-w-lg mx-auto px-4 w-full">
         {/* Search within favorites */}
-        {favoriteIds.length > 0 && (
+        {favoriteIds.size > 0 && (
           <div className="relative mb-6">
             <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
               <Search size={16} />

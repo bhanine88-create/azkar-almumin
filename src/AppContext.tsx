@@ -1644,10 +1644,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleReciterFavorite = React.useCallback((reciterId: number) => {
     setProgress(prev => {
       const favorites = prev.favoriteReciters || [];
-      const newFavorites = favorites.includes(reciterId)
+      const isFavorite = favorites.includes(reciterId) || (prev.favorites || []).some(fav => fav.type === 'reciter' && fav.id === String(reciterId));
+      const newFavorites = isFavorite
         ? favorites.filter(id => id !== reciterId)
         : [...favorites, reciterId];
-      return { ...prev, favoriteReciters: newFavorites };
+      return {
+        ...prev,
+        favoriteReciters: newFavorites,
+        favorites: isFavorite
+          ? (prev.favorites || []).filter(fav => !(fav.type === 'reciter' && fav.id === String(reciterId)))
+          : prev.favorites,
+      };
     });
   }, []);
 
@@ -1655,7 +1662,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     import('./lib/utils').then(({ triggerHaptic }) => triggerHaptic('light'));
     setProgress(prev => {
       const favoritesList = prev.favorites || [];
-      const exists = favoritesList.some(fav => fav.id === item.id && fav.type === item.type);
+      const exists = favoritesList.some(fav => fav.id === item.id && fav.type === item.type)
+        || (item.type === 'reciter' && (prev.favoriteReciters || []).includes(Number(item.id)));
       let updatedFavorites;
       if (exists) {
         updatedFavorites = favoritesList.filter(fav => !(fav.id === item.id && fav.type === item.type));
@@ -1665,6 +1673,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           addedAt: new Date().toISOString()
         };
         updatedFavorites = [...favoritesList, newItem];
+      }
+      if (item.type === 'reciter') {
+        const reciterId = Number(item.id);
+        if (Number.isInteger(reciterId)) {
+          const reciters = prev.favoriteReciters || [];
+          return {
+            ...prev,
+            favorites: updatedFavorites,
+            favoriteReciters: exists
+              ? reciters.filter(id => id !== reciterId)
+              : reciters.includes(reciterId) ? reciters : [...reciters, reciterId],
+          };
+        }
       }
       return { ...prev, favorites: updatedFavorites };
     });
