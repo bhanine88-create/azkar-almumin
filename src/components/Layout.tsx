@@ -256,7 +256,7 @@ const { progress, settings, isCategoryCompleted, adhkarData, setNotified, update
     }
   };
 
-  const isWidePage = location.pathname.toLowerCase().includes('adhkar') || 
+  const isWidePage = location.pathname.startsWith('/prophet') || window.location.hash.includes('/prophet') || location.pathname.toLowerCase().includes('adhkar') ||
                      location.pathname === '/personal-awrad' ||
                      location.pathname.toLowerCase().includes('duas') ||
                      location.pathname.toLowerCase().includes('names') ||

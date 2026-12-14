@@ -1,3 +1,4 @@
+import { exportStoredAudio } from '../utils/audioFileExport';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -112,56 +113,11 @@ export function TafsirAudioHub() {
   const handleSaveTafsirToDevice = async (track: TafsirTrack, scholarName: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setSavingDeviceTafsir(prev => ({ ...prev, [track.id]: 'loading' }));
-    
-    let url = track.audioUrl;
-
     try {
-      let blob: Blob | null = null;
-
-      // 1. Try Cache match (so it is instantaneous!)
-      try {
-        const cache = await caches.open('lectures-offline-audio-v1');
-        const response = await cache.match(track.audioUrl);
-        if (response) {
-          blob = await response.blob();
-        }
-      } catch (cacheErr) {
-        console.warn('Cache lookup failed for Tafsir direct save:', cacheErr);
-      }
-
-      // 2. Fetch if not cached
-      if (!blob) {
-        const response = await fetch(url, { mode: 'cors' });
-        if (!response.ok) throw new Error(`Fetch fail status ${response.status}`);
-        blob = await response.blob();
-      }
-
-      // 3. Download
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `${track.title} - ${scholarName}.mp3`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-
+      await exportStoredAudio(track.audioUrl, `${track.title} - ${scholarName}.mp3`);
       setSavingDeviceTafsir(prev => ({ ...prev, [track.id]: 'success' }));
-      setTimeout(() => {
-        setSavingDeviceTafsir(prev => ({ ...prev, [track.id]: null }));
-      }, 2000);
-    } catch (err) {
-      console.error('Failed to save Tafsir track as MP3:', err);
-      // Fallback
-      try {
-        const a = document.createElement('a');
-        a.href = url;
-        a.target = '_blank';
-        a.download = `${track.title} - ${scholarName}.mp3`;
-        a.click();
-      } catch (e) {}
-      setSavingDeviceTafsir(prev => ({ ...prev, [track.id]: null }));
-    }
+    } catch { alert('تعذر حفظ الملف الصوتي. تحقق من التنزيل أو الاتصال.'); }
+    finally { setTimeout(() => { setSavingDeviceTafsir(prev => ({ ...prev, [track.id]: null })); }, 1800); }
   };
 
   // Sync playback speed
@@ -621,7 +577,7 @@ export function TafsirAudioHub() {
                       : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 border border-slate-200/50 dark:border-slate-700/50"
                   )}
                 >
-                  <Heart size={13} className={showFavoritesOnly ? "fill-current" : ""} />
+                  <Star size={13} className={showFavoritesOnly ? "fill-current" : ""} />
                   <span>{t('ta_favorites_only', 'المفضلة فقط')}</span>
                 </button>
               </div>
@@ -655,7 +611,7 @@ export function TafsirAudioHub() {
                     </div>
                     {isFavorite && (
                       <div className="absolute -top-1 -right-1 bg-gradient-to-br from-rose-400 to-rose-600 border-2 border-white dark:border-slate-900 rounded-full w-5 h-5 flex items-center justify-center shadow-md shadow-rose-500/40 z-20">
-                        <Heart size={10} className="fill-white text-white drop-shadow-sm" />
+                        <Star size={10} className="fill-white text-white drop-shadow-sm" />
                       </div>
                     )}
                   </div>
@@ -676,14 +632,11 @@ export function TafsirAudioHub() {
                         route: '/tafsir-audio'
                       });
                     }}
-                    className={cn(
-                      "w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-300",
-                      isFavorite 
-                        ? "bg-rose-100 text-rose-500 dark:bg-rose-950/30" 
-                        : "bg-slate-50 text-slate-400 hover:text-rose-400 dark:bg-slate-800"
-                    )}
+                    aria-pressed={isFavorite}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (isFavorite) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
                   >
-                    <Heart size={16} className={isFavorite ? "fill-current" : ""} />
+                    <Star size={17} className={(isFavorite) ? "fill-white scale-110" : ""} />
                   </button>
                   <div className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 dark:bg-slate-800 group-hover:bg-rose-100 dark:group-hover:bg-rose-950/40 transition-colors duration-300">
                     <ChevronRight size={18} className="text-slate-400 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors duration-300" />
@@ -749,7 +702,7 @@ export function TafsirAudioHub() {
                       : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                   )}
                 >
-                  <Heart size={14} className={showFavoritesOnly ? "fill-current" : ""} />
+                  <Star size={14} className={showFavoritesOnly ? "fill-current" : ""} />
                   <span>{t('ta_fav_lessons', 'دروس مفضلة')}</span>
                 </button>
               </div>
@@ -897,14 +850,11 @@ export function TafsirAudioHub() {
                                           route: '/tafsir-audio'
                                         });
                                       }}
-                                      className={cn(
-"w-10 h-10 rounded-xl relative overflow-hidden flex items-center justify-center transform transition-all duration-75 active:scale-[0.85] active:opacity-70 border",
-                                        (progress.favoriteLectures || []).includes(lecture.id)
-                                          ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-500 shadow-sm shadow-rose-500/10"
-                                          : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-rose-500 hover:border-rose-200 dark:hover:border-rose-900/50"
-                                      )}
-                                    >
-                                      <Heart size={18} className={(progress.favoriteLectures || []).includes(lecture.id) ? "fill-current" : ""} />
+                                      aria-pressed={(progress.favoriteLectures || []).includes(lecture.id)}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', ((progress.favoriteLectures || []).includes(lecture.id)) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
+                  >
+                    <Star size={17} className={((progress.favoriteLectures || []).includes(lecture.id)) ? "fill-white scale-110" : ""} />
                                     </button>
                                     <button
                                       onClick={(e) => handleSaveTafsirToDevice(lecture, selectedTafsirScholar?.name || t('ta_sheikh', 'الشيخ'), e)}

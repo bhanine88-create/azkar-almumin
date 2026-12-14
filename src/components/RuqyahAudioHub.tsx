@@ -1,3 +1,4 @@
+import { exportStoredAudio } from '../utils/audioFileExport';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -233,57 +234,11 @@ export function RuqyahAudioHub() {
 
   const handleSaveToDevice = async (track: RuqyahTrack) => {
     setSavingDeviceTrack(prev => ({ ...prev, [track.id]: 'loading' }));
-    
     try {
-      let blob: Blob | null = null;
-      try {
-        const cache = await caches.open('lectures-offline-audio-v1');
-        const response = await cache.match(track.audioUrl);
-        if (response) {
-          blob = await response.blob();
-        }
-      } catch (cacheErr) {
-        console.warn('Cache lookup failed:', cacheErr);
-      }
-
-      if (!blob) {
-        try {
-          const response = await fetch(track.audioUrl, { mode: 'cors' });
-          if (!response.ok) throw new Error();
-          blob = await response.blob();
-        } catch (e) {
-          const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(track.audioUrl)}&filename=${encodeURIComponent(`${track.reciterName} - الرقية الشرعية.mp3`)}`;
-          const link = document.createElement('a');
-          link.href = proxyUrl;
-          link.download = `${track.reciterName} - الرقية الشرعية.mp3`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setSavingDeviceTrack(prev => ({ ...prev, [track.id]: 'success' }));
-          setTimeout(() => setSavingDeviceTrack(prev => ({ ...prev, [track.id]: null })), 2000);
-          return;
-        }
-      }
-
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = `${track.reciterName} - الرقية الشرعية.mp3`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-
+      await exportStoredAudio(track.audioUrl, `${track.reciterName} - الرقية الشرعية.mp3`);
       setSavingDeviceTrack(prev => ({ ...prev, [track.id]: 'success' }));
-      setTimeout(() => setSavingDeviceTrack(prev => ({ ...prev, [track.id]: null })), 2000);
-    } catch (err) {
-      console.error('Download device fail:', err);
-      try {
-        const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(track.audioUrl)}&filename=${encodeURIComponent(`${track.reciterName} - الرقية الشرعية.mp3`)}`;
-        window.open(proxyUrl, '_blank', 'noopener,noreferrer');
-      } catch (e) {}
-      setSavingDeviceTrack(prev => ({ ...prev, [track.id]: null }));
-    }
+    } catch { alert('تعذر حفظ الملف الصوتي. تحقق من التنزيل أو الاتصال.'); }
+    finally { setTimeout(() => { setSavingDeviceTrack(prev => ({ ...prev, [track.id]: null })); }, 1800); }
   };
 
   const clearAllCache = async () => {
@@ -591,14 +546,11 @@ export function RuqyahAudioHub() {
                   {/* Favorite star */}
                   <button
                     onClick={() => toggleLectureFavorite(track.id)}
-                    className={cn(
-                      "w-9 h-9 rounded-xl flex items-center justify-center border transition-all active:scale-90",
-                      isFavorite 
-                        ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-500"
-                        : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-400"
-                    )}
+                    aria-pressed={isFavorite}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (isFavorite) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
                   >
-                    <Star size={16} className={isFavorite ? "fill-current" : ""} />
+                    <Star size={17} className={(isFavorite) ? "fill-white scale-110" : ""} />
                   </button>
 
                   {/* Cache / Download to storage */}

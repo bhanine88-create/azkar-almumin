@@ -146,7 +146,7 @@ export const IslamicStoriesList: React.FC = () => {
             <Shuffle size={14} />{t('p6s_random_story', 'قصة عشوائية')}
           </button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
           {filteredStories.map(story => {
             const read = readStories.includes(story.id);
             const minutes = readingMinutes(story);

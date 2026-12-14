@@ -1,3 +1,5 @@
+import { exportBundle } from '../utils/audioFileExport';
+import { validateAndNormalizeAudioBlob } from '../utils/audioValidation';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -638,7 +640,7 @@ export function AudioLibraryHub() {
     }
   };
 
-  const handleExportM3U = () => {
+  const handleExportM3U = async () => {
     if (quranMeta.length === 0 && lectureMeta.length === 0) {
       alert(t('al_no_audio_m3u', 'عذراً، لا توجد أي ملفات صوتية محملة للاستماع إليها وتصديرها حالياً.'));
       return;
@@ -660,14 +662,7 @@ export function AudioLibraryHub() {
       });
       
       const blob = new Blob([content], { type: 'audio/x-mpegurl;charset=utf-8' });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = 'أذكار_المؤمن_قائمة_التشغيل.m3u';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
+      await exportBundle(blob, 'أذكار_المؤمن_قائمة_التشغيل.m3u');
       
       setExportSuccess('m3u');
       setTimeout(() => setExportSuccess(null), 3000);
@@ -709,7 +704,8 @@ export function AudioLibraryHub() {
         try {
           const res = await quranCache.match(item.url);
           if (res) {
-            const blob = await res.blob();
+            const blob = await validateAndNormalizeAudioBlob(await res.blob());
+            if (!blob) throw new Error('INVALID_AUDIO');
             qurFolder?.file(`سورة ${item.surahName} - الشيخ ${item.reciterName}.mp3`, blob);
           }
         } catch (err) {
@@ -729,7 +725,8 @@ export function AudioLibraryHub() {
         try {
           const res = await lectureCache.match(item.url);
           if (res) {
-            const blob = await res.blob();
+            const blob = await validateAndNormalizeAudioBlob(await res.blob());
+            if (!blob) throw new Error('INVALID_AUDIO');
             lecFolder?.file(`${item.title} - ${item.speaker}.mp3`, blob);
           }
         } catch (err) {
@@ -764,14 +761,7 @@ export function AudioLibraryHub() {
         }));
       });
       
-      const blobUrl = URL.createObjectURL(zipBlob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = 'حقيبة_أذكار_المؤمن_الصوتية.zip';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
+      await exportBundle(zipBlob, 'حقيبة_أذكار_المؤمن_الصوتية.zip');
       
       setExportSuccess('zip');
       setTimeout(() => setExportSuccess(null), 3500);
@@ -1091,7 +1081,7 @@ export function AudioLibraryHub() {
               <div className="space-y-3 px-1">
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
-                    <Heart size={16} className="text-rose-500 fill-rose-500 animate-pulse" />
+                    <Star size={16} className="text-amber-500 fill-amber-500" />
                     <h2 className="text-sm font-black text-slate-800 dark:text-slate-100 uppercase tracking-wide">
                       {t('audio_favorites_quick_access', 'المفضلة الصوتية للوصول السريع')}
                     </h2>
@@ -1151,7 +1141,7 @@ export function AudioLibraryHub() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              toggleLectureFavorite(item.id);
+                              if (item.type !== 'surah') toggleLectureFavorite(item.id);
                               toggleFavoriteUnified({
                                 id: item.id,
                                 type: item.type === 'surah' ? 'surah' : 'lecture',
@@ -1159,10 +1149,11 @@ export function AudioLibraryHub() {
                                 route: item.route
                               });
                             }}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                            title={t('remove_from_favorites', 'إزالة من المفضلة')}
-                          >
-                            <Heart size={14} className="fill-rose-500" />
+                            aria-pressed={true}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (true) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
+                  >
+                    <Star size={17} className={(true) ? "fill-white scale-110" : ""} />
                           </button>
                         </div>
                       </div>

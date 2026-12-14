@@ -93,9 +93,11 @@ export const FavoriteRecitersPage: React.FC = () => {
                       e.stopPropagation();
                       toggleReciterFavorite(r.id);
                     }}
-                    className="w-10 h-10 rounded-full flex items-center justify-center bg-amber-50 dark:bg-amber-900/20 text-amber-500"
+                    aria-pressed={true}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (true) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
                   >
-                    <Star size={16} className="fill-current" />
+                    <Star size={17} className={(true) ? "fill-white scale-110" : ""} />
                   </button>
                   <ChevronLeft size={18} className="text-slate-300 group-hover:-translate-x-1 transition-transform" />
                 </div>

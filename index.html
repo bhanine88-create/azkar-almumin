@@ -111,7 +111,7 @@
           });
           if ('caches' in window) {
             caches.keys().then(function(names) {
-              for (var i = 0; i < names.length; i++) caches.delete(names[i]);
+              for (var i = 0; i < names.length; i++) if (!names[i].includes('-offline-audio-')) caches.delete(names[i]);
             });
           }
         } else {

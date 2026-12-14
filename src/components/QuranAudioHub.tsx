@@ -1,3 +1,4 @@
+import { Star } from 'lucide-react';
 import { BackButton } from './ui/BackButton';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -214,7 +215,7 @@ export const QuranAudioHub: React.FC = () => {
           <div className="absolute right-0 top-0 w-24 h-full bg-amber-500/5 rotate-12 translate-x-8 pointer-events-none" />
           <div className="flex items-center gap-4 relative z-10">
             <div className="w-12 h-12 rounded-[1.2rem] bg-amber-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 group-hover:rotate-6 transition-transform">
-              <Heart size={18} className="fill-current" />
+              <Star size={18} className="fill-current" />
             </div>
             <div className="text-start">
               <h2 className="text-lg font-black text-slate-800 dark:text-white">{t('qa_fav_reciters', 'القراء المفضلون')}</h2>
@@ -362,14 +363,11 @@ export const QuranAudioHub: React.FC = () => {
                         route: `/quran-audio/${r.id}`
                       });
                     }}
-                    className={cn(
-"w-8 h-8 rounded-full flex items-center justify-center transform transition-all duration-75 active:scale-[0.85] active:opacity-70 animate-in fade-in zoom-in",
-                      isFavorite 
-                        ? "bg-rose-500 text-white shadow-lg shadow-rose-500/30 scale-110" 
-                        : "bg-slate-100 dark:bg-slate-700/50 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
-                    )}
+                    aria-pressed={isFavorite}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (isFavorite) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
                   >
-                    <Heart size={14} className={isFavorite ? "fill-current" : ""} />
+                    <Star size={17} className={(isFavorite) ? "fill-white scale-110" : ""} />
                   </button>
                   <button
                     onClick={(e) => {

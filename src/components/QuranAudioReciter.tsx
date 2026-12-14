@@ -1,3 +1,5 @@
+import { Star } from 'lucide-react';
+import { exportStoredAudio } from '../utils/audioFileExport';
 import { BackButton } from './ui/BackButton';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -120,71 +122,11 @@ export const QuranAudioReciter: React.FC = () => {
   const handleSaveToDevice = async (surahNumber: number, surahName: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: 'loading' }));
-    const url = getAudioUrl(surahNumber);
-    
     try {
-      let blob: Blob | null = null;
-      
-      // 1. Try Cache match (so it is instantaneous!)
-      try {
-        const cache = await caches.open('quran-offline-audio-v1');
-        const metadata = audioCacheService.getMetadataList();
-        const meta = metadata.find(m => m.surahNumber === surahNumber && m.reciterId === reciter?.id);
-        const activeUrl = meta ? meta.url : url;
-        const response = await cache.match(activeUrl);
-        if (response) {
-          blob = await response.blob();
-        }
-      } catch (cacheErr) {
-        console.warn('Cache lookup failed for direct save:', cacheErr);
-      }
-
-      // 2. Fetch if not cached
-      if (!blob) {
-        try {
-          const response = await fetch(url, { mode: 'cors' });
-          if (!response.ok) throw new Error(`Fetch fail status ${response.status}`);
-          blob = await response.blob();
-        } catch (e) {
-          console.warn("Direct fetch for download failed due to CORS or network, routing through proxy-download", e);
-          const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(url)}&filename=${encodeURIComponent(`سورة ${surahName} - الشيخ ${reciter?.name}.mp3`)}`;
-          const a = document.createElement('a');
-          a.href = proxyUrl;
-          a.download = `سورة ${surahName} - الشيخ ${reciter?.name}.mp3`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: 'success' }));
-          setTimeout(() => {
-            setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: null }));
-          }, 2000);
-          return; // Exit here, handled by proxy 
-        }
-      }
-
-      // 3. Download
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `سورة ${surahName} - الشيخ ${reciter?.name}.mp3`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-
+      await exportStoredAudio(audioCacheService.getMetadataList().find(m=>m.reciterId===reciter?.id && m.surahNumber===surahNumber)?.url || getAudioUrl(surahNumber), `سورة ${surahName} - ${reciter?.name}.mp3`);
       setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: 'success' }));
-      setTimeout(() => {
-        setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: null }));
-      }, 2000);
-    } catch (err) {
-      console.error('Failed to save surah as MP3:', err);
-      // Failsafe fallback
-      try {
-        const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(url)}&filename=${encodeURIComponent(`سورة ${surahName} - الشيخ ${reciter?.name}.mp3`)}`;
-        window.open(proxyUrl, '_blank', 'noopener,noreferrer');
-      } catch (e) {}
-      setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: null }));
-    }
+    } catch { alert('تعذر حفظ الملف الصوتي. تحقق من التنزيل أو الاتصال.'); }
+    finally { setTimeout(() => { setSavingDeviceSurah(prev => ({ ...prev, [surahNumber]: null })); }, 1800); }
   };
 
   useEffect(() => {
@@ -580,7 +522,7 @@ export const QuranAudioReciter: React.FC = () => {
                       {String(surah.number).padStart(3, '0')}
                     </span>
                     <h3 className={cn("font-black text-lg", playingSurah === surah.number ? "text-white" : "text-slate-800 dark:text-slate-100")}>
-                      {t(`ui_surah_${surah.number}`, surah.name)}
+                      {reciter?.id === 49 && [2,3,39,48].includes(surah.number) ? 'ما تيسر من ' : ''}{t(`ui_surah_${surah.number}`, surah.name)}
                     </h3>
                   </div>
                   {playingSurah === surah.number && (
@@ -638,20 +580,10 @@ export const QuranAudioReciter: React.FC = () => {
                       route: `/quran-audio/${reciter?.id || 1}`
                     });
                   }}
-                  className={cn(
-                    "w-11 h-11 rounded-xl relative flex items-center justify-center transition-all border shadow-sm",
-                    (appProgress.favorites || []).some(f => f.id === `quran-${reciter?.id || 1}-${surah.number}`)
-                      ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-500 shadow-sm shadow-rose-500/10"
-                      : playingSurah === surah.number
-                        ? "bg-white/20 border-white/30 text-white hover:bg-white hover:text-rose-500 hover:border-white"
-                        : "bg-gradient-to-br from-[#218510]/10 to-[#1c6f0d]/5 dark:from-[#218510]/20 dark:to-[#1c6f0d]/10 border border-[#218510]/20 text-slate-400 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:border-rose-200 hover:scale-105"
-                  )}
-                  title={t('qa_fav_toggle_title', 'إضافة/إزالة من المفضلة للوصول السريع')}
-                >
-                  <Heart 
-                    size={18} 
-                    className={(appProgress.favorites || []).some(f => f.id === `quran-${reciter?.id || 1}-${surah.number}`) ? "fill-rose-500 text-rose-500" : ""} 
-                  />
+                  aria-pressed={(appProgress.favorites || []).some(f => f.id === `quran-${reciter?.id || 1}-${surah.number}`)}
+                  aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                  className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (appProgress.favorites || []).some(f => f.id === `quran-${reciter?.id || 1}-${surah.number}`) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}>
+                  <Star size={17} className={(appProgress.favorites || []).some(f => f.id === `quran-${reciter?.id || 1}-${surah.number}`) ? 'fill-white scale-110' : ''} />
                 </button>
 
                 <button

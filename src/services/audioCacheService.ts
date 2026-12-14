@@ -1,3 +1,4 @@
+import { canTryBackendProxy, validateAndNormalizeAudioBlob, matchAudioInCache } from '../utils/audioValidation';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem, safeLocalStorageLength, safeLocalStorageKey,  } from "../utils/storage";
 import { createAudioBlobUrl } from "../lib/audioBlobUrls";
 import { memoryManager } from "./memoryManager";
@@ -57,8 +58,8 @@ export const audioCacheService = {
   async isAudioCached(url: string): Promise<boolean> {
     try {
       const cache = await this.getCache();
-      const response = await cache.match(url);
-      return !!response;
+      const response = await matchAudioInCache(cache, url);
+      return !!response && !!(await validateAndNormalizeAudioBlob(await response.blob()));
     } catch (e) {
       return false;
     }
@@ -103,7 +104,7 @@ export const audioCacheService = {
 
           // If direct fetch fails (e.g. CORS restriction on CDNs without Access-Control-Allow-Origin),
           // fallback to app's backend proxy stream
-          if (!currentUrl.startsWith('/api/proxy') && !currentUrl.includes('/api/proxy-download')) {
+          if (canTryBackendProxy() && !currentUrl.startsWith('/api/proxy') && !currentUrl.includes('/api/proxy-download')) {
             const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(currentUrl)}&filename=${surahNumber}.mp3`;
             effectiveDownloadUrl = proxyUrl;
             response = await fetch(proxyUrl, {
@@ -116,7 +117,7 @@ export const audioCacheService = {
 
         if (!response.ok) {
           // If 404 or other status, try backend proxy if not tried yet
-          if (!effectiveDownloadUrl.includes('/api/proxy-download') && !currentUrl.startsWith('/api/proxy')) {
+          if (canTryBackendProxy() && !effectiveDownloadUrl.includes('/api/proxy-download') && !currentUrl.startsWith('/api/proxy')) {
             const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(currentUrl)}&filename=${surahNumber}.mp3`;
             effectiveDownloadUrl = proxyUrl;
             response = await fetch(proxyUrl, { signal: options?.signal });
@@ -224,7 +225,7 @@ export const audioCacheService = {
           downloadedAt: Date.now(),
         };
         
-        this.saveMetadata(metadata);
+        if (!(await validateAndNormalizeAudioBlob(blob))) throw new Error('INVALID_AUDIO_BLOB');
         
         const cacheResponse = new Response(blob, {
           headers: {
@@ -242,6 +243,7 @@ export const audioCacheService = {
         if (effectiveDownloadUrl !== currentUrl && effectiveDownloadUrl !== url) {
           await cache.put(effectiveDownloadUrl, cacheResponse);
         }
+        this.saveMetadata(metadata);
         return; // Success!
       } catch (err: any) {
         if (err.name === 'AbortError' || err.message === 'AbortError') {
@@ -258,13 +260,14 @@ export const audioCacheService = {
   async getCachedAudioUrl(url: string): Promise<string | null> {
     try {
       const cache = await this.getCache();
-      let response = await cache.match(url);
+      let response = await matchAudioInCache(cache, url);
       if (!response && !url.includes('/api/proxy-download')) {
         const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(url)}`;
         response = await cache.match(proxyUrl);
       }
       if (response) {
-        const blob = await response.blob();
+        const blob = await validateAndNormalizeAudioBlob(await response.blob());
+        if (!blob) return null;
         return memoryManager.registerBlobUrl(createAudioBlobUrl(blob), 'cached-audio');
       }
       return null;

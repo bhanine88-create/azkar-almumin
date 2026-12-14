@@ -215,7 +215,7 @@ class MemoryManager {
    * Prunes the oldest N Blob URLs to maintain a low memory footprint.
    */
   public pruneOldestBlobs(count: number): void {
-    const entries = Array.from(this.blobRegistry.entries());
+    const entries = Array.from(this.blobRegistry.entries()).filter(([url, record]) => record.owner !== 'global-audio' && !Array.from(document.querySelectorAll('audio')).some(el => el.src === url));
     entries.sort((a, b) => a[1].createdAt - b[1].createdAt);
 
     const toPrune = entries.slice(0, count);

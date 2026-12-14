@@ -1,3 +1,8 @@
+import { exportStoredAudio } from '../utils/audioFileExport';
+import { lectureCacheService } from '../services/lectureCacheService';
+import { setAudioSource } from '../lib/audioBlobUrls';
+const serviceFor = (url: string) => lectureCacheService.getMetadataList().some(x=>x.url===url) ? lectureCacheService : audioCacheService;
+const allDownloads = () => [...audioCacheService.getMetadataList(), ...lectureCacheService.getMetadataList().map(x=>({...x, surahNumber:0, reciterId:0, reciterName:x.speaker, surahName:x.title}))];
 import { BackButton } from './ui/BackButton';
 import { EmptyStatePlaceholder } from './EmptyStatePlaceholder';
 import React, { useState, useEffect, useRef } from 'react';
@@ -50,7 +55,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
   }, []);
 
   const loadDownloads = () => {
-    const list = audioCacheService.getMetadataList();
+    const list = allDownloads();
     // Sort by most recently downloaded by default
     list.sort((a, b) => b.downloadedAt - a.downloadedAt);
     setDownloads(list);
@@ -61,7 +66,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
     try {
       if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.estimate) {
         const estimate = await navigator.storage.estimate();
-        const totalSize = audioCacheService.getMetadataList().reduce((acc, curr) => acc + (curr.size || 0), 0);
+        const totalSize = allDownloads().reduce((acc, curr) => acc + (curr.size || 0), 0);
         setStorageStats({
           usedBytes: totalSize,
           estimatedAvailable: (estimate.quota || 0) - (estimate.usage || 0),
@@ -69,7 +74,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
           supported: true
         });
       } else {
-        const totalSize = audioCacheService.getMetadataList().reduce((acc, curr) => acc + (curr.size || 0), 0);
+        const totalSize = allDownloads().reduce((acc, curr) => acc + (curr.size || 0), 0);
         setStorageStats({
           usedBytes: totalSize,
           estimatedAvailable: 1024 * 1024 * 1024 * 1.5, // 1.5 GB Estimated Free
@@ -78,7 +83,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
         });
       }
     } catch (e) {
-      const totalSize = audioCacheService.getMetadataList().reduce((acc, curr) => acc + (curr.size || 0), 0);
+      const totalSize = allDownloads().reduce((acc, curr) => acc + (curr.size || 0), 0);
       setStorageStats({
         usedBytes: totalSize,
         estimatedAvailable: 1024 * 1024 * 1024 * 1.5,
@@ -92,54 +97,11 @@ export const QuranAudioDownloadsHub: React.FC = () => {
     e.stopPropagation();
     const url = item.url;
     setSavingUrls(prev => ({ ...prev, [url]: 'loading' }));
-
     try {
-      let blob: Blob | null = null;
-      
-      // 1. Try reading from Cache Storage (instant and offline)
-      try {
-        const cache = await caches.open('quran-offline-audio-v1');
-        const response = await cache.match(url);
-        if (response) {
-          blob = await response.blob();
-        }
-      } catch (cacheErr) {
-        console.warn('Cache fetch for device saving failed, retrying network...', cacheErr);
-      }
-
-      // 2. Fetch from source URL if not stored
-      if (!blob) {
-        const response = await fetch(url, { mode: 'cors' });
-        if (!response.ok) throw new Error(`Fetch status ${response.status}`);
-        blob = await response.blob();
-      }
-
-      // 3. Trigger standard download
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `${item.surahName} - ${item.reciterName}.mp3`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-
+      await exportStoredAudio(url, `${item.surahName} - ${item.reciterName}.mp3`);
       setSavingUrls(prev => ({ ...prev, [url]: 'success' }));
-      setTimeout(() => {
-        setSavingUrls(prev => ({ ...prev, [url]: null }));
-      }, 2000);
-    } catch (err: any) {
-      console.error('Failed to download MP3 file to device', err);
-      try {
-        const a = document.createElement('a');
-        a.href = url;
-        a.target = '_blank';
-        a.download = `${item.surahName} - ${item.reciterName}.mp3`;
-        a.click();
-      } catch (e) {}
-      
-      setSavingUrls(prev => ({ ...prev, [url]: null }));
-    }
+    } catch { alert('تعذر حفظ الملف الصوتي. تحقق من التنزيل أو الاتصال.'); }
+    finally { setTimeout(() => { setSavingUrls(prev => ({ ...prev, [url]: null })); }, 1800); }
   };
 
   const handleRemove = async (url: string, e: React.MouseEvent) => {
@@ -151,7 +113,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
       setPlayingUrl(null);
       setIsPlaying(false);
     }
-    const success = await audioCacheService.removeCachedAudio(url);
+    const success = await serviceFor(url).removeCachedAudio(url);
     if (success) {
       loadDownloads();
       fetchStorageEstimate();
@@ -166,6 +128,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
     setIsPlaying(false);
     
     await audioCacheService.clearAllCache();
+    await lectureCacheService.clearAllCache();
     loadDownloads();
     fetchStorageEstimate();
     setShowConfirmClearAll(false);
@@ -185,19 +148,16 @@ export const QuranAudioDownloadsHub: React.FC = () => {
       setIsPlaying(true);
       
       if (audioRef.current) {
-        const cachedUrl = await audioCacheService.getCachedAudioUrl(url);
+        const cachedUrl = await serviceFor(url).getCachedAudioUrl(url);
         if (cachedUrl) {
-          audioRef.current.src = cachedUrl;
+          setAudioSource(audioRef.current, cachedUrl); audioRef.current.load();
           audioRef.current.play().catch(e => {
             console.error('Failed to play cached audio', e?.message || e);
             setIsPlaying(false);
             setPlayingUrl(null);
           });
         } else {
-          // File missing from cache, remove metadata to sync
-          await audioCacheService.removeCachedAudio(url);
-          loadDownloads();
-          fetchStorageEstimate();
+          alert('تعذر فتح الملف المحفوظ');
           setIsPlaying(false);
           setPlayingUrl(null);
         }
@@ -290,16 +250,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
             setDuration(audioRef.current.duration);
           }
         }}
-        onError={async (e) => {
-          if (playingUrl) {
-            console.warn("Cached audio file is unplayable, removing...");
-            await audioCacheService.removeCachedAudio(playingUrl);
-            loadDownloads();
-            fetchStorageEstimate();
-            setIsPlaying(false);
-            setPlayingUrl(null);
-          }
-        }}
+        onError={() => { if (playingUrl) { setPlayingUrl(null); setIsPlaying(false); alert('تعذر تشغيل الملف المحفوظ'); } }}
         onEnded={() => {
           setIsPlaying(false);
           setPlayingUrl(null);
@@ -338,7 +289,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-400">
               <div className="flex items-center gap-1 text-slate-800 dark:text-white font-black">
                 <span className="text-sm text-emerald-600 dark:text-emerald-400">{formatSize(storageStats.usedBytes)}</span>
-                <span className="text-[10px] text-slate-400 font-normal">({t('qa_dl_saved_surahs', '{{count}} سورة محفوظة', { count: downloads.length })})</span>
+                <span className="text-[10px] text-slate-400 font-normal">({t('audio_saved_items', '{{count}} ملف صوتي', { count: downloads.length })})</span>
               </div>
               <span className="text-[10px]">{t('qa_dl_cache_target', 'مستهدف التخزين المؤقت')}</span>
             </div>
@@ -435,7 +386,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
       ) : downloads.length === 0 ? (
         <EmptyStatePlaceholder
           title={t('qa_dl_empty_title', 'لا توجد تنزيلات')}
-          description={t('qa_dl_empty_desc', 'قم بتنزيل السور من قائمة القراء وسوف تظهر هنا للاستماع إليها بدون اتصال بالإنترنت في أي وقت.')}
+          description={t('audio_empty_items', 'نزّل السور أو الدروس أو التفسير أو الرقية وسوف تظهر هنا للاستماع إليها بدون اتصال بالإنترنت في أي وقت.')}
           variant="empty"
         />
       ) : filteredDownloads.length === 0 ? (
@@ -565,7 +516,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
               </div>
               <h3 className="text-lg font-black text-slate-800 dark:text-white mb-2">{t('qa_dl_confirm_title', 'حذف جميع التنزيلات؟')}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 font-medium leading-relaxed">
-                {t('qa_dl_confirm_desc', 'هل أنت متأكد من رغبتك في حذف جميع السور المحملة؟ سيتعين عليك تحميلها مجدداً في حال رغبت في الاستماع إليها بدون اتصال بالإنترنت.')}
+                {t('audio_delete_all_confirm', 'هل تريد حذف جميع التنزيلات الصوتية بما فيها القرآن والمحاضرات والتفسير والرقية؟ سيتعين عليك تحميلها مجدداً في حال رغبت في الاستماع إليها بدون اتصال بالإنترنت.')}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -614,7 +565,7 @@ export const QuranAudioDownloadsHub: React.FC = () => {
             </button>
 
             <div className="flex flex-col pr-1 max-w-[0px] group-hover:max-w-[120px] overflow-hidden transition-all duration-200 ease-in-out whitespace-nowrap opacity-0 group-hover:opacity-100">
-              <p className="text-[10px] font-bold text-slate-800 dark:text-white leading-none">{t('qa_surah_title', 'سورة {{name}}', { name: downloads.find(d => d.url === playingUrl)?.surahName || '' })}</p>
+              <p className="text-[10px] font-bold text-slate-800 dark:text-white leading-none">{t('audio_saved_title', '{{name}}', { name: downloads.find(d => d.url === playingUrl)?.surahName || '' })}</p>
               <p className="text-[8px] text-emerald-600 dark:text-emerald-450 mt-0.5 font-bold tracking-tighter">{formatTime(audioRef.current?.currentTime || 0)} / {formatTime(duration)}</p>
             </div>
 

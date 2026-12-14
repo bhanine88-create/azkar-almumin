@@ -1,3 +1,4 @@
+import { canTryBackendProxy } from '../utils/audioValidation';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { RECITERS } from '../reciters';
 import { SURAH_NAMES } from '../utils/quranUtils';
@@ -137,32 +138,17 @@ const getAlternativeUrls = (track: GlobalTrack, currentUrl: string): string[] =>
     }
   });
 
-  return Array.from(new Set(finalAlts));
+  return Array.from(new Set(finalAlts)).filter(url => !url.startsWith('/api/') || canTryBackendProxy());
 };
 
 const resolvePlayableUrl = async (track: GlobalTrack): Promise<string> => {
-  if (!track.audioUrl.startsWith('blob:')) {
-    return track.audioUrl;
+  const original = track.originalUrl || track.audioUrl;
+  if (track.type === 'quran' && track.reciterId && track.surahNumber) {
+    const cached = await audioCacheService.getCachedAudioUrlBySurah(Number(track.reciterId), track.surahNumber);
+    if (cached) return cached;
   }
-
-  const original = track.originalUrl;
-  if (!original) {
-    return track.audioUrl;
-  }
-
-  try {
-    if (track.type === 'quran') {
-      const cached = await audioCacheService.getCachedAudioUrl(original);
-      if (cached) return cached;
-    } else if (track.type === 'lecture') {
-      const cached = await lectureCacheService.getCachedAudioUrl(original);
-      if (cached) return cached;
-    }
-  } catch (err) {
-    console.warn('Failed to re-resolve cached URL:', err);
-  }
-
-  return original;
+  const service = track.type === 'quran' ? audioCacheService : lectureCacheService;
+  return (await service.getCachedAudioUrl(original)) || (track.audioUrl.startsWith('blob:') ? track.audioUrl : original);
 };
 
 const getAudioTimeout = (url: string): number => {
@@ -1108,15 +1094,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setCurrentTime(0);
     setDuration(0);
 
-    // Dynamic Fast-Path: Resolve URL synchronously if it's already a direct remote URL
-    // This preserves the synchronous user gesture token so modern browsers don't block playback.
-    let initialUrl: string;
-    if (track.audioUrl && !track.audioUrl.startsWith('blob:')) {
-      initialUrl = track.audioUrl;
-    } else {
-      initialUrl = await resolvePlayableUrl(track);
-    }
-
+    const initialUrl = await resolvePlayableUrl(track);
     const urlsToTry = [initialUrl, ...getAlternativeUrls(track, initialUrl)];
     
     let playSuccess = false;
@@ -1124,6 +1102,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     for (let i = 0; i < urlsToTry.length; i++) {
       const url = urlsToTry[i];
+        if (!navigator.onLine && /^https?:|^\/api/.test(url)) continue;
       if (!audioRef.current) break;
       try {
         // Safe transition: reset any stale audio player connection/active buffer load
@@ -1248,15 +1227,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       const currentSrc = audioRef.current.src;
       const urlsToTry = [];
-      let primaryUrl = currentSrc;
-      if (!primaryUrl || primaryUrl === '' || primaryUrl === window.location.href || audioRef.current.error) {
-        if (currentTrack.audioUrl && !currentTrack.audioUrl.startsWith('blob:')) {
-          primaryUrl = currentTrack.audioUrl;
-        } else {
-          primaryUrl = await resolvePlayableUrl(currentTrack);
-        }
-      }
-
+      const primaryUrl = currentSrc.startsWith('blob:') && !audioRef.current.error ? currentSrc : await resolvePlayableUrl(currentTrack);
       urlsToTry.push(primaryUrl);
       if (currentTrack.originalUrl && currentTrack.originalUrl !== primaryUrl) {
         urlsToTry.push(currentTrack.originalUrl);
@@ -1268,6 +1239,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       for (let i = 0; i < urlsToTry.length; i++) {
         const url = urlsToTry[i];
+        if (!navigator.onLine && /^https?:|^\/api/.test(url)) continue;
         if (!audioRef.current) break;
         try {
           // Safe transition: reset any stale audio player connection/active buffer load

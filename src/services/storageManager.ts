@@ -34,6 +34,7 @@ export const storageManager = {
       const cacheNames = await caches.keys();
       
       const cachesToDelete = cacheNames.filter(name => {
+        if (name === 'quran-offline-audio-v1' || name === 'lectures-offline-audio-v1') return false;
         // Never delete the main precache which runs the app offline
         if (name.includes('workbox-precache')) {
           return false;

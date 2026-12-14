@@ -1,3 +1,4 @@
+import { exportStoredAudio } from '../utils/audioFileExport';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -196,69 +197,11 @@ function LecturesAudioHubComponent() {
   const handleSaveLectureToDevice = async (lecture: Lecture, scholarName: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: 'loading' }));
-    
-    let url = lecture.audioUrl;
-
     try {
-      let blob: Blob | null = null;
-
-      // 1. Try Cache match (so it is instantaneous!)
-      try {
-        const cache = await caches.open('lectures-offline-audio-v1');
-        const response = await cache.match(lecture.audioUrl);
-        if (response) {
-          blob = await response.blob();
-        }
-      } catch (cacheErr) {
-        console.warn('Cache lookup failed for lecture direct save:', cacheErr);
-      }
-
-      // 2. Fetch if not cached
-      if (!blob) {
-        try {
-          const response = await fetch(url, { mode: 'cors' });
-          if (!response.ok) throw new Error(`Fetch fail status ${response.status}`);
-          blob = await response.blob();
-        } catch (e) {
-          console.warn("Direct fetch for download failed due to CORS or network, routing through proxy-download", e);
-          const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(url)}&filename=${encodeURIComponent(`${lecture.title} - ${scholarName}.mp3`)}`;
-          const a = document.createElement('a');
-          a.href = proxyUrl;
-          a.download = `${lecture.title} - ${scholarName}.mp3`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: 'success' }));
-          setTimeout(() => {
-            setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: null }));
-          }, 2000);
-          return;
-        }
-      }
-
-      // 3. Download
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `${lecture.title} - ${scholarName}.mp3`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-
+      await exportStoredAudio(lecture.audioUrl, `${lecture.title} - ${scholarName}.mp3`);
       setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: 'success' }));
-      setTimeout(() => {
-        setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: null }));
-      }, 2000);
-    } catch (err) {
-      console.error('Failed to save lecture as MP3:', err);
-      // Failsafe fallback
-      try {
-        const proxyUrl = `/api/proxy-download?url=${encodeURIComponent(url)}&filename=${encodeURIComponent(`${lecture.title} - ${scholarName}.mp3`)}`;
-        window.open(proxyUrl, '_blank', 'noopener,noreferrer');
-      } catch (e) {}
-      setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: null }));
-    }
+    } catch { alert('تعذر حفظ الملف الصوتي. تحقق من التنزيل أو الاتصال.'); }
+    finally { setTimeout(() => { setSavingDeviceLecture(prev => ({ ...prev, [lecture.id]: null })); }, 1800); }
   };
 
   // Load cache size
@@ -620,7 +563,7 @@ function LecturesAudioHubComponent() {
                 <div className="absolute right-0 top-0 w-24 h-full bg-amber-500/5 rotate-12 translate-x-8 pointer-events-none" />
                 <div className="flex items-center gap-4 relative z-10">
                   <div className="w-14 h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 group-hover:rotate-6 transition-transform">
-                    <Sparkles size={28} className="fill-current" />
+                    <Star size={28} className="fill-current" />
                   </div>
                   <div className="text-start">
                     <h2 className="text-lg font-black text-slate-800 dark:text-white">{t('favorites', 'المفضلة')}</h2>
@@ -769,7 +712,7 @@ function LecturesAudioHubComponent() {
                     : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-amber-500 border border-slate-200/50 dark:border-slate-700/50"
                 )}
               >
-                <Heart size={13} className={showFavoritesOnly ? "fill-current" : ""} />
+                <Star size={13} className={showFavoritesOnly ? "fill-current" : ""} />
                 <span>{t('la_favorites_only', 'المفضلة فقط')}</span>
               </button>
             </div>
@@ -830,7 +773,7 @@ function LecturesAudioHubComponent() {
                     </div>
                     {isFavorite && (
                       <div className="absolute -bottom-1.5 -right-1.5 bg-gradient-to-br from-amber-400 to-amber-600 border-2 border-white dark:border-slate-900 rounded-full w-5 h-5 flex items-center justify-center shadow-md shadow-amber-500/40 z-20">
-                        <Sparkles size={10} className="fill-white text-white drop-shadow-sm" />
+                        <Star size={10} className="fill-white text-white drop-shadow-sm" />
                       </div>
                     )}
                   </div>
@@ -851,14 +794,11 @@ function LecturesAudioHubComponent() {
                         route: '/lectures-audio'
                       });
                     }}
-                    className={cn(
-                      "w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-300",
-                      isFavorite 
-                        ? "bg-amber-100 text-amber-500 dark:bg-amber-900/30" 
-                        : "bg-slate-50 text-slate-400 hover:text-amber-400 dark:bg-slate-800"
-                    )}
+                    aria-pressed={isFavorite}
+                    aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                    className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (isFavorite) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}
                   >
-                    <Sparkles size={16} className={isFavorite ? "fill-current" : ""} />
+                    <Star size={17} className={(isFavorite) ? "fill-white scale-110" : ""} />
                   </button>
                   <div className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 dark:bg-slate-800 group-hover:bg-[#0b4ec2]/10 dark:group-hover:bg-[#0b4ec2]/25 transition-colors duration-300">
                     <ChevronRight size={18} className="text-slate-400 group-hover:text-[#0b4ec2] dark:group-hover:text-[#3b82f6] transition-colors duration-300" />
@@ -924,7 +864,7 @@ function LecturesAudioHubComponent() {
                       : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                   )}
                 >
-                  <Sparkles size={14} className={showFavoritesOnly ? "fill-current" : ""} />
+                  <Star size={14} className={showFavoritesOnly ? "fill-current" : ""} />
                   <span>{t('la_fav_lessons', 'دروس مفضلة')}</span>
                 </button>
               </div>
@@ -1092,14 +1032,10 @@ function LecturesAudioHubComponent() {
                                             route: '/lectures-audio'
                                           });
                                         }}
-                                        className={cn(
-                                          "w-10 h-10 rounded-xl relative overflow-hidden flex items-center justify-center transform transition-all duration-75 active:scale-[0.85] active:opacity-70 border shrink-0",
-                                          (progress.favoriteLectures || []).includes(lecture.id)
-                                            ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-500 shadow-sm shadow-rose-500/10"
-                                            : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-rose-500 hover:border-rose-200 dark:hover:border-rose-900/50"
-                                        )}
-                                      >
-                                        <Heart size={18} className={(progress.favoriteLectures || []).includes(lecture.id) ? "fill-current" : ""} />
+                  aria-pressed={(progress.favoriteLectures || []).includes(lecture.id)}
+                  aria-label={t('qa_fav_toggle_title', 'إضافة أو إزالة من المفضلة')}
+                  className={cn('w-10 h-10 shrink-0 rounded-full border border-white/25 flex items-center justify-center shadow-sm active:scale-95 text-white', (progress.favoriteLectures || []).includes(lecture.id) ? 'bg-[#D97706]' : 'bg-[#006A4E]')}>
+                  <Star size={17} className={(progress.favoriteLectures || []).includes(lecture.id) ? 'fill-white scale-110' : ''} />
                                       </button>
                                       <button
                                         onClick={(e) => handleSaveLectureToDevice(lecture, selectedScholar?.name || 'الشيخ', e)}

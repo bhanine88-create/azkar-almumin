@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -110,7 +112,9 @@ const SEERAH_THEMES = [
     name: 'الزمرد الإسلامي', 
     desc: 'الخضرة الإسلامية النورانية التراثية',
     modalClass: 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100',
-    cardClass: 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800',
+    pageClass: 'bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100',
+    headerClass: 'bg-white/90 dark:bg-slate-900/90 border-slate-200/80 dark:border-slate-800',
+    cardClass: 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800',
     badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300',
     headerGradient: 'from-emerald-600 via-teal-600 to-cyan-700',
     previewColor: '#0F766E'
@@ -120,6 +124,8 @@ const SEERAH_THEMES = [
     name: 'المخطوطة العتيقة', 
     desc: 'ورق المخطوطات البردي والتراث القديم',
     modalClass: 'bg-[#FDF8EE] text-[#3D2E1E]',
+    pageClass: 'bg-[#FDF8EE] text-[#3D2E1E]',
+    headerClass: 'bg-[#FDF8EE]/90 border-[#E2D2B4]',
     cardClass: 'bg-[#F5ECD7] border-[#E2D2B4]',
     badgeClass: 'bg-[#EADCBF] text-[#523E28]',
     headerGradient: 'from-amber-800 via-amber-900 to-amber-950',
@@ -130,6 +136,8 @@ const SEERAH_THEMES = [
     name: 'مريح للعين (سيبيا)', 
     desc: 'أصفر دافئ مريح للقراءة الطويلة وتقليل الضوء الأزرق',
     modalClass: 'bg-[#FAF0D7] text-[#2C221E]',
+    pageClass: 'bg-[#FAF0D7] text-[#2C221E]',
+    headerClass: 'bg-[#FAF0D7]/90 border-[#DFCDA7]',
     cardClass: 'bg-[#F2E3C6] border-[#DFCDA7]',
     badgeClass: 'bg-[#E3D1AA] text-[#3D2E1E]',
     headerGradient: 'from-amber-700 via-amber-800 to-stone-800',
@@ -140,6 +148,8 @@ const SEERAH_THEMES = [
     name: 'النور الذهبي', 
     desc: 'ثيم مذهب فاخر يبعث الراحة والبهجة',
     modalClass: 'bg-[#FFFDF0] dark:bg-[#181409] text-[#423100] dark:text-[#F2E3B3]',
+    pageClass: 'bg-[#FFFDF0] dark:bg-[#181409] text-[#423100] dark:text-[#F2E3B3]',
+    headerClass: 'bg-[#FFFDF0]/90 dark:bg-[#181409]/90 border-[#E5CF83]/70 dark:border-[#52431C]',
     cardClass: 'bg-[#FFF8CD] dark:bg-[#28210D] border-[#E5CF83] dark:border-[#52431C]',
     badgeClass: 'bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200',
     headerGradient: 'from-amber-500 via-orange-500 to-yellow-600',
@@ -150,6 +160,8 @@ const SEERAH_THEMES = [
     name: 'الليل الياقوتي', 
     desc: 'أزرق كحلي داكن ملكي للقراءة الليلية',
     modalClass: 'bg-[#0B132B] text-[#E0FBFC]',
+    pageClass: 'bg-[#0B132B] text-[#E0FBFC]',
+    headerClass: 'bg-[#0B132B]/90 border-[#2A3D66]',
     cardClass: 'bg-[#1C2541] border-[#2A3D66]',
     badgeClass: 'bg-[#1C2541] text-[#A5F3FC] border border-[#3A506B]',
     headerGradient: 'from-blue-500 via-indigo-600 to-sky-600',
@@ -160,6 +172,8 @@ const SEERAH_THEMES = [
     name: 'كسوة الكعبة', 
     desc: 'فخامة الأسود مع حواف الذهب',
     modalClass: 'bg-[#121212] text-[#F3F4F6]',
+    pageClass: 'bg-[#121212] text-[#F3F4F6]',
+    headerClass: 'bg-[#121212]/90 border-amber-500/25',
     cardClass: 'bg-[#1E1E1E] border-amber-500/30',
     badgeClass: 'bg-amber-950/80 text-amber-300 border border-amber-500/40',
     headerGradient: 'from-amber-400 via-yellow-500 to-amber-600',
@@ -234,8 +248,42 @@ export const ProphetBiography: React.FC = () => {
     }
   });
 
-  // Selected Story Modal / Reader & Settings
-  const [activeStory, setActiveStory] = useState<SeerahStory | null>(null);
+  // The route selects the station. Both views share the same settings.
+
+const { subId } = useParams<{ subId?: string }>();
+
+// Full-Page Story Reader derived from URL param (/prophet/:subId)
+const activeStory = useMemo<SeerahStory | null>(() => {
+  if (!subId) return null;
+  return PROPHET_BIOGRAPHY_STORIES.find((s) => s.id === subId) || null;
+}, [subId]);
+
+const activeStoryIndex = useMemo(() => {
+  if (!activeStory) return -1;
+  return PROPHET_BIOGRAPHY_STORIES.findIndex((s) => s.id === activeStory.id);
+}, [activeStory]);
+
+const prevStory = activeStoryIndex > 0 ? PROPHET_BIOGRAPHY_STORIES[activeStoryIndex - 1] : null;
+const nextStory =
+  activeStoryIndex >= 0 && activeStoryIndex < PROPHET_BIOGRAPHY_STORIES.length - 1
+    ? PROPHET_BIOGRAPHY_STORIES[activeStoryIndex + 1]
+    : null;
+
+const openStory = (story: SeerahStory) => {
+  navigate(`/prophet/${story.id}`);
+};
+
+const closeStory = () => {
+  navigate('/prophet', { replace: true });
+};
+
+useEffect(() => {
+  if (activeStory) {
+    const mainEl = document.querySelector('main');
+    if (mainEl) mainEl.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }
+}, [activeStory?.id]);
   const [copied, setCopied] = useState(false);
   const [showIndexModal, setShowIndexModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -396,6 +444,568 @@ export const ProphetBiography: React.FC = () => {
     setScore(0);
   };
 
+const activeTheme = SEERAH_THEMES.find(t => t.id === seerahSettings.theme) || SEERAH_THEMES[0];
+const settingsModalPortal = typeof document !== 'undefined' && createPortal(
+      <AnimatePresence>
+        {showSettingsModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[90vh] rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-right"
+            >
+              {/* Header */}
+              <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md z-10">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-700 rounded-2xl flex items-center justify-center text-white shadow-md">
+                    <Sliders size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-black text-slate-800 dark:text-white">
+                      {t('pb_display_settings_title', 'إعدادات العرض وتخصيص الخطوط')}
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                      {t('pb_display_settings_desc', 'تخصيص خطوط وثيمات ونصوص السيرة النبوية الشريفة')}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowSettingsModal(false)}
+                  className="p-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto space-y-6 flex-1">
+
+                {/* Live Preview Box */}
+                <div className="space-y-2">
+                  <span className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Eye size={16} className="text-emerald-600" />
+                    <span>{t('pb_live_preview', 'المعاينة الحية المباشرة:')}</span>
+                  </span>
+
+                  <div
+                    className={cn(
+                      "p-5 rounded-3xl border transition-all duration-300 shadow-sm space-y-2",
+                      SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.cardClass || 'bg-slate-50 border-slate-200',
+                      SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.modalClass || ''
+                    )}
+                    style={{ fontFamily: getFontFamilyCss(seerahSettings.fontFamily) }}
+                  >
+                    <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-2">
+                      <span className="font-bold text-xs">محطة: مولد ونشأة النبي ﷺ</span>
+                      <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-black", SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.badgeClass)}>
+                        {fontName(seerahSettings.fontFamily)}
+                      </span>
+                    </div>
+
+                    <p className={cn(
+                      "font-normal text-justify",
+                      FONT_SIZES.find(s => s.id === seerahSettings.fontSize)?.sizeClass || 'text-base',
+                      LINE_HEIGHTS.find(l => l.id === seerahSettings.lineHeight)?.heightClass || 'leading-relaxed'
+                    )}>
+                      ولد رسول الله ﷺ في عام الفيل ببطن مكة المكرمة، ونشأ يتيماً مباركاً تحت رعاية ربه، وأفاض الله عليه الحكمة والمكرمات، فكان ﷺ بالمؤمنين رؤوفاً رحيماً.
+                    </p>
+
+                    {seerahSettings.showIbnHisham && (
+                      <div className="text-xs pt-1 opacity-90 border-t border-black/5 dark:border-white/5 font-serif">
+                        📜 قال ابن إسحاق: ولما ولدته أمه آمنة بنت وهب أرسلت إلى جده عبد المطلب تبشره بفرحة المولد الشريف.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 1. Font Family Selector */}
+                <div className="space-y-3">
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                    <Type size={16} className="text-emerald-600" />
+                    <span>{t('pb_choose_font', 'اختر خط قراءة السيرة:')}</span>
+                  </span>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {FONT_OPTIONS.map(font => {
+                      const isSelected = seerahSettings.fontFamily === font.id;
+                      return (
+                        <button
+                          key={font.id}
+                          onClick={() => setSeerahSettings(s => ({ ...s, fontFamily: font.id as SeerahSettings['fontFamily'] }))}
+                          className={cn(
+                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex flex-col justify-between space-y-2 relative overflow-hidden",
+                            isSelected
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30"
+                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40"
+                          )}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className="text-xs font-black">{t(`pb_font_${font.id}_name`, font.name)}</span>
+                            {isSelected && <Check size={14} className="text-emerald-600 dark:text-emerald-400" />}
+                          </div>
+                          <p
+                            className="text-sm font-semibold text-slate-600 dark:text-slate-300 line-clamp-1"
+                            style={{ fontFamily: font.family }}
+                          >
+                            محمد رسول الله ﷺ
+                          </p>
+                          <span className="text-[9px] font-bold text-slate-400 block">{t(`pb_font_${font.id}_label`, font.label)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Font Size Selector */}
+                <div className="space-y-3">
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                    <Type size={16} className="text-emerald-600" />
+                    <span>{t('pb_reading_font_size', 'حجم خط القراءة:')}</span>
+                  </span>
+
+                  <div className="grid grid-cols-5 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                    {FONT_SIZES.map(fs => {
+                      const isSelected = seerahSettings.fontSize === fs.id;
+                      return (
+                        <button
+                          key={fs.id}
+                          onClick={() => setSeerahSettings(s => ({ ...s, fontSize: fs.id as SeerahSettings['fontSize'] }))}
+                          className={cn(
+                            "py-2 rounded-xl text-xs font-black transition-all cursor-pointer text-center",
+                            isSelected
+                              ? "bg-emerald-600 text-white shadow-md"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                          )}
+                        >
+                          {t(`pb_size_${fs.id}`, fs.label)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Line Height / Spacing Selector */}
+                <div className="space-y-3">
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                    <Type size={16} className="text-emerald-600" />
+                    <span>{t('pb_line_spacing', 'مسافة التباعد بين الأسطر:')}</span>
+                  </span>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {LINE_HEIGHTS.map(lh => {
+                      const isSelected = seerahSettings.lineHeight === lh.id;
+                      return (
+                        <button
+                          key={lh.id}
+                          onClick={() => setSeerahSettings(s => ({ ...s, lineHeight: lh.id as SeerahSettings['lineHeight'] }))}
+                          className={cn(
+                            "py-2.5 px-3 rounded-2xl border text-xs font-black transition-all cursor-pointer text-center",
+                            isSelected
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300"
+                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40"
+                          )}
+                        >
+                          {t(`pb_lh_${lh.id}`, lh.label)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. Theme Selector */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                      <Palette size={16} className="text-emerald-600" />
+                      <span>{t('pb_custom_themes', 'ثيمات وألوان القراءة المخصصة:')}</span>
+                    </span>
+
+                    {/* Dropdown Selector */}
+                    <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <span className="text-[11px] font-bold text-slate-500">{t('pb_list_label', 'القائمة:')}</span>
+                      <select
+                        value={seerahSettings.theme}
+                        onChange={(e) => setSeerahSettings(s => ({ ...s, theme: e.target.value as SeerahSettings['theme'] }))}
+                        className="bg-transparent text-xs font-black text-emerald-700 dark:text-emerald-300 focus:outline-none cursor-pointer"
+                      >
+                        {SEERAH_THEMES.map(th => (
+                          <option key={th.id} value={th.id} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                            {t(`pb_theme_${th.id}_name`, th.name)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {SEERAH_THEMES.map(theme => {
+                      const isSelected = seerahSettings.theme === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          onClick={() => setSeerahSettings(s => ({ ...s, theme: theme.id as SeerahSettings['theme'] }))}
+                          className={cn(
+                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex items-center justify-between gap-3",
+                            isSelected
+                              ? "border-emerald-500 ring-2 ring-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/30"
+                              : "border-slate-200 dark:border-slate-700 hover:border-emerald-500/40 bg-white dark:bg-slate-800/60"
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className="w-7 h-7 rounded-full border border-black/10 shadow-xs shrink-0 flex items-center justify-center text-white text-[10px] font-black"
+                              style={{ backgroundColor: theme.previewColor }}
+                            >
+                              ✓
+                            </span>
+                            <div>
+                              <span className="text-xs font-black text-slate-800 dark:text-white block">{t(`pb_theme_${theme.id}_name`, theme.name)}</span>
+                              <span className="text-[10px] font-bold text-slate-400 block">{t(`pb_theme_${theme.id}_desc`, theme.desc)}</span>
+                            </div>
+                          </div>
+                          {isSelected && <CheckCircle size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 5. Display Toggles */}
+                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <span className="text-xs font-black text-slate-800 dark:text-white block">
+                    {t('pb_display_components', 'مكونات القراءة المعروضة:')}
+                  </span>
+
+                  <div className="space-y-2">
+                    {[
+                      { key: 'showIbnHisham', label: 'اقتباسات سيرة ابن هشام والتراجم التاريخية' },
+                      { key: 'showVerses', label: 'الآيات القرآنية والاستشهادات الشريفة' },
+                      { key: 'showLessons', label: 'الدروس والعبر المستفادة من كل محطة' },
+                      { key: 'showHistoricalDetails', label: 'التوثيقات التاريخية والأعلام والمواقع' },
+                    ].map(toggle => {
+                      const val = seerahSettings[toggle.key as keyof SeerahSettings] as boolean;
+                      return (
+                        <label
+                          key={toggle.key}
+                          className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer hover:bg-slate-100/80 transition-all"
+                        >
+                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            {t(`pb_toggle_${({ showIbnHisham: 'ibn_hisham', showVerses: 'verses', showLessons: 'lessons', showHistoricalDetails: 'historical' } as Record<string, string>)[toggle.key]}`, toggle.label)}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={val}
+                            onChange={(e) => setSeerahSettings(s => ({ ...s, [toggle.key]: e.target.checked }))}
+                            className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+                <button
+                  onClick={() => setSeerahSettings(DEFAULT_SEERAH_SETTINGS)}
+                  className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw size={14} />
+                  <span>{t('pb_reset_defaults', 'الضبط الافتراضي')}</span>
+                </button>
+
+                <button
+                  onClick={() => setShowSettingsModal(false)}
+                  className="px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/20 transition-all cursor-pointer flex items-center gap-2"
+                >
+                  <Check size={16} />
+                  <span>{t('pb_save_apply', 'حفظ وتطبيق')}</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      , document.body);
+if (activeStory) {
+  const isStoryRead = readStoryIds.includes(activeStory.id);
+  const isStoryBookmarked = bookmarkedIds.includes(activeStory.id);
+  const StoryIcon = iconMap[activeStory.icon] || BookOpen;
+
+  return (
+    <div
+      className={cn(
+        "min-h-screen w-full pb-24 text-right transition-colors duration-300",
+        activeTheme.pageClass
+      )}
+      dir="rtl"
+    >
+      {/* Compact Sticky Full-Page Header */}
+      <header
+        className={cn(
+          "sticky top-0 z-30 border-b backdrop-blur-xl transition-colors",
+          activeTheme.headerClass
+        )}
+      >
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <BackButton onClick={closeStory} fallbackPath="/prophet" />
+            <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-sm bg-gradient-to-br shrink-0 hidden xs:flex", activeStory.color)}>
+              <StoryIcon size={18} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm sm:text-base font-black truncate">
+                {activeStory.title}
+              </h1>
+              <p className="text-[11px] font-bold opacity-70 truncate">
+                {activeStory.periodLabel} · {activeStory.year}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleBookmark(activeStory.id)}
+              className={cn(
+                "w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0",
+                isStoryBookmarked
+                  ? "bg-amber-500/15 border-amber-500/45 text-amber-500"
+                  : "border-black/15 dark:border-white/20 opacity-85 hover:opacity-100"
+              )}
+              title={isStoryBookmarked ? "إزالة من المفضلة" : "حفظ في المفضلة"}
+              aria-label={isStoryBookmarked ? "إزالة من المفضلة" : "حفظ في المفضلة"}
+            >
+              <Bookmark size={18} strokeWidth={2.3} className={cn(isStoryBookmarked && "fill-amber-500")} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleCopyStory(activeStory)}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-black/15 dark:border-white/20 flex items-center justify-center opacity-85 hover:opacity-100 transition-all active:scale-95 cursor-pointer shrink-0"
+              title={copied ? "تم النسخ" : "نسخ القصة"}
+              aria-label="نسخ القصة"
+            >
+              {copied ? <Check size={18} strokeWidth={2.6} className="text-emerald-500" /> : <Copy size={17} strokeWidth={2.3} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSettingsModal(true)}
+              className="relative group w-9 h-9 sm:w-10 sm:h-10 min-w-[2.25rem] min-h-[2.25rem] sm:min-w-[2.5rem] sm:min-h-[2.5rem] shrink-0 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-2 border-[#006A4E] dark:border-emerald-400 ring-2 ring-emerald-500/20 dark:ring-emerald-400/25 shadow-xs shadow-emerald-700/15 dark:shadow-emerald-950/40 hover:border-[#00523C] dark:hover:border-emerald-300 hover:ring-emerald-500/40 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-all active:scale-95 cursor-pointer"
+              title="إعدادات العرض والخطوط والثيم"
+              aria-label="إعدادات العرض والخطوط والثيم"
+            >
+              <Settings size={20} strokeWidth={2.8} className="text-[#006A4E] dark:text-emerald-400 shrink-0" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Full-Page Editorial Reader Body */}
+      <div
+        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 space-y-6"
+        style={{ fontFamily: getFontFamilyCss(seerahSettings.fontFamily) }}
+      >
+        {/* Station Hero (Clean — without inline font/theme controls strip) */}
+        <section className={cn("rounded-3xl border p-5 sm:p-7 space-y-4 shadow-sm", activeTheme.cardClass)}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold opacity-75">
+            <span>
+              {activeStory.periodLabel} · {activeStory.year}
+            </span>
+            <span className="tabular-nums">
+              المحطة {activeStoryIndex + 1} من {PROPHET_BIOGRAPHY_STORIES.length}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-3.5">
+            <div className={cn("w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white shadow-md bg-gradient-to-br shrink-0", activeStory.color)}>
+              <StoryIcon size={24} />
+            </div>
+            <div className="space-y-2 flex-1 min-w-0">
+              <h2 className="text-2xl sm:text-3xl font-black leading-snug [text-wrap:balance]">
+                {activeStory.title}
+              </h2>
+              <p className="text-sm sm:text-base font-bold opacity-80 leading-relaxed">
+                {activeStory.summary}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Quran Verse Frame if exists */}
+        {seerahSettings.showVerses && activeStory.quranVerse && (
+          <section className="bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 text-amber-100 p-5 sm:p-7 rounded-3xl border border-amber-400/25 shadow-sm text-center space-y-2.5">
+            <Quote size={24} className="mx-auto text-amber-400/40" />
+            <p className="font-serif text-lg sm:text-xl font-bold leading-loose text-amber-200" style={{ fontFamily: '"Amiri", serif' }}>
+              "{activeStory.quranVerse.text}"
+            </p>
+            <span className="text-xs font-black text-amber-400/85 block">
+              — {activeStory.quranVerse.surah}
+            </span>
+          </section>
+        )}
+
+        {/* Full Story Text Paragraphs */}
+        <section className={cn("rounded-3xl border p-5 sm:p-8 space-y-5 shadow-sm", activeTheme.cardClass)}>
+          <h3 className="text-base sm:text-lg font-black pb-3 border-b border-black/10 dark:border-white/10 flex items-center gap-2">
+            <BookOpen size={18} className="text-emerald-600 dark:text-emerald-400" />
+            <span>أحداث المحطة والنص الكامل</span>
+          </h3>
+          <div
+            className={cn(
+              "space-y-4 text-justify font-normal",
+              FONT_SIZES.find(s => s.id === seerahSettings.fontSize)?.sizeClass || 'text-base',
+              LINE_HEIGHTS.find(l => l.id === seerahSettings.lineHeight)?.heightClass || 'leading-relaxed'
+            )}
+          >
+            {activeStory.paragraphs.map((p, idx) => (
+              <p key={idx} className="leading-[inherit]">
+                {p}
+              </p>
+            ))}
+          </div>
+        </section>
+
+        {/* Ibn Hisham Reference Excerpt */}
+        {seerahSettings.showIbnHisham && activeStory.ibnHishamExcerpt && (
+          <section className="bg-gradient-to-br from-amber-50 via-orange-50/60 to-amber-100/40 dark:from-amber-950/40 dark:via-slate-900 dark:to-amber-950/20 border border-amber-300/60 dark:border-amber-700/40 p-5 sm:p-6 rounded-3xl space-y-2.5 shadow-sm text-amber-950 dark:text-amber-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 dark:border-amber-800/50 pb-2.5">
+              <span className="font-black text-sm text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <BookMarked size={17} className="text-amber-600 dark:text-amber-400" />
+                <span>توثيق سيرة ابن هشام (عن ابن إسحاق)</span>
+              </span>
+              <span className="text-xs font-bold text-amber-800/80 dark:text-amber-300/80">
+                مرجع تاريخي معتمد
+              </span>
+            </div>
+            <p className="text-sm sm:text-base font-semibold leading-relaxed font-serif pt-1">
+              "{activeStory.ibnHishamExcerpt}"
+            </p>
+          </section>
+        )}
+
+        {/* Historical Details & Figures */}
+        {seerahSettings.showHistoricalDetails && activeStory.historicalDetails && activeStory.historicalDetails.length > 0 && (
+          <section className="bg-blue-50/70 dark:bg-blue-950/25 border border-blue-500/25 p-5 sm:p-6 rounded-3xl space-y-3.5 text-slate-800 dark:text-slate-200">
+            <h3 className="font-black text-sm sm:text-base text-blue-900 dark:text-blue-300 flex items-center gap-2">
+              <MapPin size={18} className="text-blue-500" />
+              <span>توثيقات وأعلام ومواقع المحطة (من سيرة ابن هشام)</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-bold">
+              {activeStory.historicalDetails.map((detail, dIdx) => (
+                <div key={dIdx} className="bg-white/85 dark:bg-slate-900/80 p-3 rounded-2xl border border-blue-200/70 dark:border-blue-900/40 flex items-start gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-2 shrink-0" />
+                  <span className="leading-relaxed">{detail}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Hadith Ref if exists */}
+        {activeStory.hadithRef && (
+          <section className="bg-amber-50/75 dark:bg-amber-950/25 border border-amber-500/25 p-5 rounded-3xl text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200 space-y-1.5">
+            <span className="font-black text-amber-700 dark:text-amber-400 block">الشاهد الحديثي</span>
+            <p className="leading-relaxed">{activeStory.hadithRef}</p>
+          </section>
+        )}
+
+        {/* Key Lessons Learned */}
+        {seerahSettings.showLessons && activeStory.keyLessons && activeStory.keyLessons.length > 0 && (
+          <section className="bg-emerald-50/75 dark:bg-emerald-950/25 border border-emerald-500/25 p-5 sm:p-6 rounded-3xl space-y-3.5 text-slate-800 dark:text-slate-200">
+            <h3 className="font-black text-sm sm:text-base text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+              <Sparkles size={18} className="text-emerald-500" />
+              <span>أبرز الدروس والعبر المستفادة من المحطة</span>
+            </h3>
+
+            <ul className="space-y-2.5 text-xs sm:text-sm font-bold">
+              {activeStory.keyLessons.map((lesson, lIdx) => (
+                <li key={lIdx} className="flex items-start gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-2 shrink-0" />
+                  <span className="leading-relaxed">{lesson}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Action Bar: Complete & Back */}
+        <section className={cn("rounded-3xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3", activeTheme.cardClass)}>
+          <button
+            type="button"
+            onClick={() => toggleReadStatus(activeStory.id)}
+            className={cn(
+              "min-h-[46px] px-5 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer",
+              isStoryRead
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20"
+            )}
+          >
+            <CheckCircle2 size={18} />
+            <span>{isStoryRead ? "مكتملة القراءة" : "تعليم كمكتملة القراءة"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={closeStory}
+            className="min-h-[46px] px-5 py-2.5 rounded-2xl border border-black/15 dark:border-white/15 font-black text-xs sm:text-sm cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-2"
+          >
+            <span>العودة لقائمة السيرة</span>
+            <ChevronRight size={16} />
+          </button>
+        </section>
+
+        {/* Previous / Next Station Full Navigation */}
+        {(prevStory || nextStory) && (
+          <nav aria-label="التنقل بين محطات السيرة" className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {prevStory ? (
+              <button
+                type="button"
+                onClick={() => openStory(prevStory)}
+                className={cn(
+                  "p-4 rounded-2xl border text-right transition-all cursor-pointer flex items-center gap-3 hover:border-emerald-500/50",
+                  activeTheme.cardClass
+                )}
+              >
+                <ChevronRight size={18} className="shrink-0 opacity-70" />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[11px] font-bold opacity-65 block">المحطة السابقة</span>
+                  <span className="text-sm font-black block truncate">{prevStory.title}</span>
+                </div>
+              </button>
+            ) : (
+              <div className="hidden sm:block" />
+            )}
+
+            {nextStory && (
+              <button
+                type="button"
+                onClick={() => openStory(nextStory)}
+                className={cn(
+                  "p-4 rounded-2xl border text-right transition-all cursor-pointer flex items-center justify-between gap-3 hover:border-emerald-500/50",
+                  activeTheme.cardClass
+                )}
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="text-[11px] font-bold opacity-65 block">المحطة التالية</span>
+                  <span className="text-sm font-black block truncate">{nextStory.title}</span>
+                </div>
+                <ChevronLeft size={18} className="shrink-0 opacity-70" />
+              </button>
+            )}
+          </nav>
+        )}
+      </div>
+
+      {settingsModalPortal}
+    </div>
+  );
+}
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-24 text-start">
       {/* Sticky Top Header */}
@@ -413,21 +1023,21 @@ export const ProphetBiography: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSettingsModal(true)}
-              className="px-3 py-2 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-cyan-500/10 hover:from-emerald-500/20 hover:to-teal-500/20 border border-emerald-500/30 rounded-2xl flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300 transition-all cursor-pointer shadow-sm"
-              title={t('pb_settings_title', 'تخصيص وإعدادات السيرة')}
-            >
-              <Sliders size={16} className="text-emerald-600 dark:text-emerald-400" />
-              <span className="hidden sm:inline">{t('pb_settings_btn', 'إعدادات الخط والثيم')}</span>
-              <span className="sm:hidden">{t('pb_settings_short', 'الإعدادات')}</span>
-            </button>
+<div className="flex items-center gap-2 shrink-0">
+  <button
+    type="button"
+    onClick={() => setShowSettingsModal(true)}
+    className="relative group w-9 h-9 sm:w-10 sm:h-10 min-w-[2.25rem] min-h-[2.25rem] sm:min-w-[2.5rem] sm:min-h-[2.5rem] shrink-0 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-2 border-[#006A4E] dark:border-emerald-400 ring-2 ring-emerald-500/20 dark:ring-emerald-400/25 shadow-xs shadow-emerald-700/15 dark:shadow-emerald-950/40 hover:border-[#00523C] dark:hover:border-emerald-300 hover:ring-emerald-500/40 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-all active:scale-95 cursor-pointer"
+    title="إعدادات العرض والخطوط والثيم"
+    aria-label="إعدادات العرض والخطوط والثيم"
+  >
+    <Settings size={20} strokeWidth={2.8} className="text-[#006A4E] dark:text-emerald-400 shrink-0" />
+  </button>
 
-            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-700 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
-              <Crown size={20} className="fill-white/20" />
-            </div>
-          </div>
+  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-emerald-500 to-teal-700 rounded-full flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
+    <Crown size={18} className="fill-white/20" />
+  </div>
+</div>
         </div>
 
         {/* Navigation Tabs */}
@@ -499,7 +1109,7 @@ export const ProphetBiography: React.FC = () => {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 pt-4 space-y-5">
-        
+
         {/* Progress Tracker Card */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -660,7 +1270,7 @@ export const ProphetBiography: React.FC = () => {
                         <div className="flex items-center gap-1.5 flex-wrap flex-1">
                           {story.historicalDetails && story.historicalDetails.length > 0 && (
                             <button
-                              onClick={() => setActiveStory(story)}
+                              onClick={() => openStory(story)}
                               className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-[10px] font-black transition-all flex items-center gap-1.5 cursor-pointer"
                               title={t('pb_badge_history_title', 'التفاصيل التاريخية')}
                             >
@@ -668,10 +1278,10 @@ export const ProphetBiography: React.FC = () => {
                               <span>{t('pb_badge_history', 'تاريخ')}</span>
                             </button>
                           )}
-                          
+
                           {story.ibnHishamExcerpt && (
                             <button
-                              onClick={() => setActiveStory(story)}
+                              onClick={() => openStory(story)}
                               className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-400 text-[10px] font-black transition-all flex items-center gap-1.5 cursor-pointer"
                               title={t('pb_badge_ibn_hisham_title', 'سيرة ابن هشام')}
                             >
@@ -682,7 +1292,7 @@ export const ProphetBiography: React.FC = () => {
 
                           {story.quranVerse && (
                             <button
-                              onClick={() => setActiveStory(story)}
+                              onClick={() => openStory(story)}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-[10px] font-black transition-all flex items-center gap-1.5 cursor-pointer"
                               title={t('pb_badge_verses_title', 'آيات قرآنية مرتبطة')}
                             >
@@ -693,7 +1303,7 @@ export const ProphetBiography: React.FC = () => {
 
                           {story.keyLessons && story.keyLessons.length > 0 && (
                             <button
-                              onClick={() => setActiveStory(story)}
+                              onClick={() => openStory(story)}
                               className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-[10px] font-black transition-all flex items-center gap-1.5 cursor-pointer"
                               title={t('pb_badge_lessons_title', 'دروس مستفادة')}
                             >
@@ -704,7 +1314,7 @@ export const ProphetBiography: React.FC = () => {
                         </div>
 
                         <button
-                          onClick={() => setActiveStory(story)}
+                          onClick={() => openStory(story)}
                           className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                         >
                           <span>{t('pb_card_content', 'المحتوى')}</span>
@@ -824,7 +1434,7 @@ export const ProphetBiography: React.FC = () => {
                       const isSelected = selectedAnswer === optIdx;
 
                       let buttonStyle = "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/50";
-                      
+
                       if (quizSubmitted) {
                         if (isCorrect) {
                           buttonStyle = "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-800 dark:text-emerald-300 font-black";
@@ -934,244 +1544,6 @@ export const ProphetBiography: React.FC = () => {
         )}
       </div>
 
-      {/* STORY DETAIL MODAL / READER */}
-      {typeof document !== 'undefined' && createPortal(
-      <AnimatePresence>
-        {activeStory && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[90vh] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-start"
-            >
-              {/* Modal Header */}
-              <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md z-10">
-                <div className="flex items-center gap-3">
-                  <div className={cn("w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-md bg-gradient-to-br", activeStory.color)}>
-                    {React.createElement(iconMap[activeStory.icon] || BookOpen, { size: 20 })}
-                  </div>
-                  <div>
-                    <h2 className="text-base font-black text-slate-800 dark:text-white">
-                      {activeStory.title}
-                    </h2>
-                    <span className="text-[10px] font-bold text-slate-400">
-                      {activeStory.periodLabel} • {activeStory.year}
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setActiveStory(null)}
-                  className="p-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Toolbar: Audio TTS & Font size & Theme Settings & Copy */}
-              <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-850 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs flex-wrap gap-2">
-                {/* Font Size & Family Controls */}
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-slate-400">{t('pb_font_size_label', 'حجم الخط:')}</span>
-                  <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                    {FONT_SIZES.map(fs => (
-                      <button
-                        key={fs.id}
-                        onClick={() => setSeerahSettings(s => ({ ...s, fontSize: fs.id as SeerahSettings['fontSize'] }))}
-                        className={cn(
-                          "px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                          seerahSettings.fontSize === fs.id ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-                        )}
-                        title={t(`pb_size_${fs.id}`, fs.label)}
-                      >
-                        {fs.id === 'sm' ? 'A-' : fs.id === '2xl' ? 'A++' : fs.id === 'xl' ? 'A+' : 'A'}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => setShowSettingsModal(true)}
-                    className="p-1.5 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-100 transition-all cursor-pointer flex items-center gap-1 text-[11px] font-bold"
-                  >
-                    <Type size={14} />
-                    <span>{fontName(seerahSettings.fontFamily) || t('pb_font_fallback', 'الخط')}</span>
-                  </button>
-
-                  {/* Theme Quick Dropdown */}
-                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-                    <Palette size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <select
-                      value={seerahSettings.theme}
-                      onChange={(e) => setSeerahSettings(s => ({ ...s, theme: e.target.value as SeerahSettings['theme'] }))}
-                      className="bg-transparent text-[11px] font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer py-0.5"
-                      title={t('pb_theme_pick_title', 'اختر ثيم القراءة')}
-                    >
-                      {SEERAH_THEMES.map(th => (
-                        <option key={th.id} value={th.id} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-                          {t(`pb_theme_${th.id}_name`, th.name)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowSettingsModal(true)}
-                    className="p-2 rounded-xl bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition-all cursor-pointer flex items-center gap-1 px-2.5 border border-slate-200 dark:border-slate-700"
-                    title={t('pb_reading_settings_title', 'إعدادات القراءة والتنسيق')}
-                  >
-                    <Sliders size={14} className="text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-[11px] font-bold hidden sm:inline">{t('pb_customize_view', 'تخصيص العرض')}</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleCopyStory(activeStory)}
-                    className="p-2 rounded-xl bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition-all cursor-pointer flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700"
-                    title={t('pb_copy_story_title', 'نسخ القصة')}
-                  >
-                    {copied ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
-                    <span className="text-[11px] font-bold">{copied ? t('pb_copied', 'تم النسخ') : t('pb_copy', 'نسخ')}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Story Content Scrollable */}
-              <div 
-                className={cn(
-                  "p-6 overflow-y-auto space-y-6 flex-1 transition-all duration-300",
-                  SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.modalClass || ''
-                )}
-                style={{ fontFamily: getFontFamilyCss(seerahSettings.fontFamily) }}
-              >
-                {/* Quran Verse Frame if exists */}
-                {seerahSettings.showVerses && activeStory.quranVerse && (
-                  <div className="bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 text-amber-100 p-5 rounded-3xl border border-amber-400/20 shadow-inner text-center space-y-2 relative overflow-hidden">
-                    <Quote size={24} className="mx-auto text-amber-400/30" />
-                    <p className="font-serif text-base sm:text-lg font-bold leading-loose text-amber-200" style={{ fontFamily: '"Amiri", serif' }}>
-                      "{activeStory.quranVerse.text}"
-                    </p>
-                    <span className="text-[11px] font-black text-amber-400/80 block">
-                      — {activeStory.quranVerse.surah}
-                    </span>
-                  </div>
-                )}
-
-                {/* Detailed Paragraphs */}
-                <div className={cn(
-                  "space-y-4 text-justify font-normal",
-                  FONT_SIZES.find(s => s.id === seerahSettings.fontSize)?.sizeClass || 'text-base',
-                  LINE_HEIGHTS.find(l => l.id === seerahSettings.lineHeight)?.heightClass || 'leading-relaxed'
-                )}>
-                  {activeStory.paragraphs.map((p, idx) => (
-                    <p 
-                      key={idx} 
-                      className={cn(
-                        "p-4 rounded-2xl border transition-colors",
-                        SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.cardClass || "bg-slate-50/50 dark:bg-slate-850/50 border-slate-100 dark:border-slate-800/60"
-                      )}
-                    >
-                      {p}
-                    </p>
-                  ))}
-                </div>
-
-                {/* Ibn Hisham Reference Excerpt */}
-                {seerahSettings.showIbnHisham && activeStory.ibnHishamExcerpt && (
-                  <div className="bg-gradient-to-br from-amber-50 via-orange-50/50 to-amber-100/30 dark:from-amber-950/40 dark:via-slate-900 dark:to-amber-950/20 border border-amber-300/60 dark:border-amber-700/40 p-5 rounded-3xl space-y-2.5 shadow-sm relative overflow-hidden">
-                    <div className="flex items-center justify-between border-b border-amber-200/60 dark:border-amber-800/50 pb-2">
-                      <span className="font-black text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                        <BookMarked size={16} className="text-amber-600 dark:text-amber-400" />
-                        {t('pb_ibn_hisham_doc_title', '📜 توثيق سيرة ابن هشام (عن ابن إسحاق)')}
-                      </span>
-                      <span className="text-[10px] font-extrabold bg-amber-200/60 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-full">
-                        {t('pb_ibn_hisham_authentic', 'مرجع تاريخي معتمد')}
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm font-semibold text-amber-950 dark:text-amber-100 leading-relaxed font-serif pt-1">
-                      "{activeStory.ibnHishamExcerpt}"
-                    </p>
-                  </div>
-                )}
-
-                {/* Historical Details & Figures */}
-                {seerahSettings.showHistoricalDetails && activeStory.historicalDetails && activeStory.historicalDetails.length > 0 && (
-                  <div className="bg-blue-50/60 dark:bg-blue-950/20 border border-blue-500/20 p-5 rounded-3xl space-y-3">
-                    <h3 className="font-black text-sm text-blue-900 dark:text-blue-300 flex items-center gap-2">
-                      <MapPin size={16} className="text-blue-500" />
-                      <span>{t('pb_historical_details_heading', 'توثيقات وأعلام ومواقع المحطة (من سيرة ابن هشام):')}</span>
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {activeStory.historicalDetails.map((detail, dIdx) => (
-                        <div key={dIdx} className="bg-white/80 dark:bg-slate-800/80 p-2.5 rounded-xl border border-blue-100 dark:border-blue-900/40 flex items-center gap-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                          <span className="leading-relaxed">{detail}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Hadith Ref if exists */}
-                {activeStory.hadithRef && (
-                  <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-500/20 p-4 rounded-2xl text-xs font-bold text-amber-900 dark:text-amber-200 space-y-1">
-                    <span className="font-black text-amber-700 dark:text-amber-400 block">{t('pb_hadith_witness', '📜 الشاهد الحديثي:')}</span>
-                    <p className="leading-relaxed">{activeStory.hadithRef}</p>
-                  </div>
-                )}
-
-                {/* Key Lessons Learned */}
-                {seerahSettings.showLessons && (
-                  <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-500/20 p-5 rounded-3xl space-y-3">
-                    <h3 className="font-black text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-                      <Sparkles size={16} className="text-emerald-500" />
-                      <span>{t('pb_lessons_heading', 'أبرز الدروس والعبر المستفادة من المحطة:')}</span>
-                    </h3>
-
-                    <ul className="space-y-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {activeStory.keyLessons.map((lesson, lIdx) => (
-                        <li key={lIdx} className="flex items-start gap-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                          <span className="leading-relaxed">{lesson}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between">
-                <button
-                  onClick={() => {
-                    toggleReadStatus(activeStory.id);
-                  }}
-                  className={cn(
-                    "px-4 py-2.5 rounded-2xl font-black text-xs transition-all flex items-center gap-2 cursor-pointer",
-                    readStoryIds.includes(activeStory.id)
-                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
-                      : "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                  )}
-                >
-                  <CheckCircle2 size={16} />
-                  <span>{readStoryIds.includes(activeStory.id) ? t('pb_mark_completed_done', 'مكتملة القراءة ✓') : t('pb_mark_completed', 'تعليم كـ مكتملة')}</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveStory(null)}
-                  className="px-5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black text-xs cursor-pointer"
-                >
-                  {t('pb_close', 'إغلاق')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-      , document.body)}
-
       {/* Index Modal */}
       {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
@@ -1222,8 +1594,8 @@ export const ProphetBiography: React.FC = () => {
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-xl py-2 pr-10 pl-4 text-xs focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500/50 outline-none text-slate-800 dark:text-slate-200 placeholder:text-slate-400 font-bold"
                   />
                   {treeSearchQuery && (
-                    <button 
-                      onClick={() => setTreeSearchQuery('')} 
+                    <button
+                      onClick={() => setTreeSearchQuery('')}
                       className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <X size={12} />
@@ -1258,9 +1630,9 @@ export const ProphetBiography: React.FC = () => {
                   {/* Filter Tabs */}
                   <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200/50 dark:border-slate-700/50 gap-0.5 font-bold font-black">
                     {(['all', 'read', 'unread', 'bookmarked'] as const).map((filter) => {
-                      const label = 
-                        filter === 'all' ? t('pb_filter_all', 'الكل') : 
-                        filter === 'read' ? t('pb_filter_read', 'المقروءة') : 
+                      const label =
+                        filter === 'all' ? t('pb_filter_all', 'الكل') :
+                        filter === 'read' ? t('pb_filter_read', 'المقروءة') :
                         filter === 'unread' ? t('pb_filter_unread', 'غير المقروءة') : t('pb_filter_bookmarked', 'المفضلة');
 
                       const isActive = treeFilter === filter;
@@ -1270,8 +1642,8 @@ export const ProphetBiography: React.FC = () => {
                           onClick={() => setTreeFilter(filter)}
                           className={cn(
                             "px-2 py-1 rounded-md text-[9px] transition-all cursor-pointer font-black",
-                            isActive 
-                              ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm" 
+                            isActive
+                              ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm"
                               : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                           )}
                         >
@@ -1326,8 +1698,8 @@ export const ProphetBiography: React.FC = () => {
                           onClick={() => setExpandedPeriods(prev => ({ ...prev, [category.id]: !prev[category.id] }))}
                           className={cn(
                             "w-full flex items-center justify-between p-3.5 rounded-2xl border text-right transition-all duration-200 relative group overflow-hidden shadow-sm cursor-pointer",
-                            isExpanded 
-                              ? "bg-gradient-to-r from-slate-50 to-slate-100/30 dark:from-slate-850 dark:to-slate-800/30 border-slate-200 dark:border-slate-800" 
+                            isExpanded
+                              ? "bg-gradient-to-r from-slate-50 to-slate-100/30 dark:from-slate-850 dark:to-slate-800/30 border-slate-200 dark:border-slate-800"
                               : "bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-850 hover:bg-slate-50 dark:hover:bg-slate-850"
                           )}
                         >
@@ -1338,7 +1710,7 @@ export const ProphetBiography: React.FC = () => {
                             <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white bg-gradient-to-br shadow-sm group-hover:scale-105 transition-transform duration-200 shrink-0", category.color)}>
                               <CatIcon size={16} />
                             </div>
-                            
+
                             <div className="flex flex-col">
                               <span className="text-xs font-black text-slate-800 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                                 {t(`pb_period_${category.id}`, category.label)}
@@ -1358,8 +1730,8 @@ export const ProphetBiography: React.FC = () => {
                           <div className="flex items-center gap-2">
                             {/* Linear progress */}
                             <div className="w-12 h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden hidden sm:block">
-                              <div 
-                                className={cn("h-full bg-gradient-to-r rounded-full transition-all duration-500", category.color)} 
+                              <div
+                                className={cn("h-full bg-gradient-to-r rounded-full transition-all duration-500", category.color)}
                                 style={{ width: `${completionPercentage}%` }}
                               />
                             </div>
@@ -1388,7 +1760,7 @@ export const ProphetBiography: React.FC = () => {
                                 {filteredPeriodStories.map((story, idx) => {
                                   const isRead = readStoryIds.includes(story.id);
                                   const isBookmarked = bookmarkedIds.includes(story.id);
-                                  
+
                                   return (
                                     <motion.div
                                       key={story.id}
@@ -1399,12 +1771,12 @@ export const ProphetBiography: React.FC = () => {
                                     >
                                       {/* Connector Line */}
                                       <div className="absolute right-[-21px] top-[21px] w-5 border-t border-dashed border-slate-200 dark:border-slate-800/80 group-hover/item:border-emerald-400 dark:group-hover/item:border-emerald-600 transition-colors z-0" />
-                                      
+
                                       {/* Indicator Bubble */}
                                       <div className={cn(
                                         "absolute right-[-26px] top-[15px] w-3 h-3 rounded-full flex items-center justify-center border z-10 transition-all duration-200",
-                                        isRead 
-                                          ? "bg-emerald-500 border-emerald-500 text-white shadow-emerald-500/10" 
+                                        isRead
+                                          ? "bg-emerald-500 border-emerald-500 text-white shadow-emerald-500/10"
                                           : isBookmarked
                                             ? "bg-amber-400 border-amber-400 text-slate-900 shadow-amber-400/10"
                                             : "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
@@ -1446,7 +1818,7 @@ export const ProphetBiography: React.FC = () => {
                                             {story.year}
                                           </span>
                                         </div>
-                                        
+
                                         {story.summary && (
                                           <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed font-bold line-clamp-1">
                                             {story.summary}
@@ -1471,293 +1843,7 @@ export const ProphetBiography: React.FC = () => {
       </AnimatePresence>
       , document.body)}
 
-      {/* SEERAH SETTINGS & FONT CUSTOMIZATION MODAL */}
-      {typeof document !== 'undefined' && createPortal(
-      <AnimatePresence>
-        {showSettingsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[90vh] rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-right"
-            >
-              {/* Header */}
-              <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-700 rounded-2xl flex items-center justify-center text-white shadow-md">
-                    <Sliders size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-black text-slate-800 dark:text-white">
-                      {t('pb_display_settings_title', 'إعدادات العرض وتخصيص الخطوط')}
-                    </h2>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                      {t('pb_display_settings_desc', 'تخصيص خطوط وثيمات ونصوص السيرة النبوية الشريفة')}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setShowSettingsModal(false)}
-                  className="p-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Modal Body */}
-              <div className="p-6 overflow-y-auto space-y-6 flex-1">
-
-                {/* Live Preview Box */}
-                <div className="space-y-2">
-                  <span className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Eye size={16} className="text-emerald-600" />
-                    <span>{t('pb_live_preview', 'المعاينة الحية المباشرة:')}</span>
-                  </span>
-
-                  <div 
-                    className={cn(
-                      "p-5 rounded-3xl border transition-all duration-300 shadow-sm space-y-2",
-                      SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.cardClass || 'bg-slate-50 border-slate-200',
-                      SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.modalClass || ''
-                    )}
-                    style={{ fontFamily: getFontFamilyCss(seerahSettings.fontFamily) }}
-                  >
-                    <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-2">
-                      <span className="font-bold text-xs">محطة: مولد ونشأة النبي ﷺ</span>
-                      <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-black", SEERAH_THEMES.find(t => t.id === seerahSettings.theme)?.badgeClass)}>
-                        {fontName(seerahSettings.fontFamily)}
-                      </span>
-                    </div>
-
-                    <p className={cn(
-                      "font-normal text-justify",
-                      FONT_SIZES.find(s => s.id === seerahSettings.fontSize)?.sizeClass || 'text-base',
-                      LINE_HEIGHTS.find(l => l.id === seerahSettings.lineHeight)?.heightClass || 'leading-relaxed'
-                    )}>
-                      ولد رسول الله ﷺ في عام الفيل ببطن مكة المكرمة، ونشأ يتيماً مباركاً تحت رعاية ربه، وأفاض الله عليه الحكمة والمكرمات، فكان ﷺ بالمؤمنين رؤوفاً رحيماً.
-                    </p>
-
-                    {seerahSettings.showIbnHisham && (
-                      <div className="text-xs pt-1 opacity-90 border-t border-black/5 dark:border-white/5 font-serif">
-                        📜 قال ابن إسحاق: ولما ولدته أمه آمنة بنت وهب أرسلت إلى جده عبد المطلب تبشره بفرحة المولد الشريف.
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 1. Font Family Selector */}
-                <div className="space-y-3">
-                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
-                    <Type size={16} className="text-emerald-600" />
-                    <span>{t('pb_choose_font', 'اختر خط قراءة السيرة:')}</span>
-                  </span>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {FONT_OPTIONS.map(font => {
-                      const isSelected = seerahSettings.fontFamily === font.id;
-                      return (
-                        <button
-                          key={font.id}
-                          onClick={() => setSeerahSettings(s => ({ ...s, fontFamily: font.id as SeerahSettings['fontFamily'] }))}
-                          className={cn(
-                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex flex-col justify-between space-y-2 relative overflow-hidden",
-                            isSelected
-                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30"
-                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40"
-                          )}
-                        >
-                          <div className="flex items-center justify-between w-full">
-                            <span className="text-xs font-black">{t(`pb_font_${font.id}_name`, font.name)}</span>
-                            {isSelected && <Check size={14} className="text-emerald-600 dark:text-emerald-400" />}
-                          </div>
-                          <p 
-                            className="text-sm font-semibold text-slate-600 dark:text-slate-300 line-clamp-1"
-                            style={{ fontFamily: font.family }}
-                          >
-                            محمد رسول الله ﷺ
-                          </p>
-                          <span className="text-[9px] font-bold text-slate-400 block">{t(`pb_font_${font.id}_label`, font.label)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 2. Font Size Selector */}
-                <div className="space-y-3">
-                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
-                    <Type size={16} className="text-emerald-600" />
-                    <span>{t('pb_reading_font_size', 'حجم خط القراءة:')}</span>
-                  </span>
-
-                  <div className="grid grid-cols-5 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                    {FONT_SIZES.map(fs => {
-                      const isSelected = seerahSettings.fontSize === fs.id;
-                      return (
-                        <button
-                          key={fs.id}
-                          onClick={() => setSeerahSettings(s => ({ ...s, fontSize: fs.id as SeerahSettings['fontSize'] }))}
-                          className={cn(
-                            "py-2 rounded-xl text-xs font-black transition-all cursor-pointer text-center",
-                            isSelected
-                              ? "bg-emerald-600 text-white shadow-md"
-                              : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                          )}
-                        >
-                          {t(`pb_size_${fs.id}`, fs.label)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. Line Height / Spacing Selector */}
-                <div className="space-y-3">
-                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
-                    <Type size={16} className="text-emerald-600" />
-                    <span>{t('pb_line_spacing', 'مسافة التباعد بين الأسطر:')}</span>
-                  </span>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    {LINE_HEIGHTS.map(lh => {
-                      const isSelected = seerahSettings.lineHeight === lh.id;
-                      return (
-                        <button
-                          key={lh.id}
-                          onClick={() => setSeerahSettings(s => ({ ...s, lineHeight: lh.id as SeerahSettings['lineHeight'] }))}
-                          className={cn(
-                            "py-2.5 px-3 rounded-2xl border text-xs font-black transition-all cursor-pointer text-center",
-                            isSelected
-                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300"
-                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40"
-                          )}
-                        >
-                          {t(`pb_lh_${lh.id}`, lh.label)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4. Theme Selector */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
-                      <Palette size={16} className="text-emerald-600" />
-                      <span>{t('pb_custom_themes', 'ثيمات وألوان القراءة المخصصة:')}</span>
-                    </span>
-
-                    {/* Dropdown Selector */}
-                    <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                      <span className="text-[11px] font-bold text-slate-500">{t('pb_list_label', 'القائمة:')}</span>
-                      <select
-                        value={seerahSettings.theme}
-                        onChange={(e) => setSeerahSettings(s => ({ ...s, theme: e.target.value as SeerahSettings['theme'] }))}
-                        className="bg-transparent text-xs font-black text-emerald-700 dark:text-emerald-300 focus:outline-none cursor-pointer"
-                      >
-                        {SEERAH_THEMES.map(th => (
-                          <option key={th.id} value={th.id} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-                            {t(`pb_theme_${th.id}_name`, th.name)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {SEERAH_THEMES.map(theme => {
-                      const isSelected = seerahSettings.theme === theme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          onClick={() => setSeerahSettings(s => ({ ...s, theme: theme.id as SeerahSettings['theme'] }))}
-                          className={cn(
-                            "p-3 rounded-2xl border text-right transition-all cursor-pointer flex items-center justify-between gap-3",
-                            isSelected
-                              ? "border-emerald-500 ring-2 ring-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/30"
-                              : "border-slate-200 dark:border-slate-700 hover:border-emerald-500/40 bg-white dark:bg-slate-800/60"
-                          )}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span 
-                              className="w-7 h-7 rounded-full border border-black/10 shadow-xs shrink-0 flex items-center justify-center text-white text-[10px] font-black"
-                              style={{ backgroundColor: theme.previewColor }}
-                            >
-                              ✓
-                            </span>
-                            <div>
-                              <span className="text-xs font-black text-slate-800 dark:text-white block">{t(`pb_theme_${theme.id}_name`, theme.name)}</span>
-                              <span className="text-[10px] font-bold text-slate-400 block">{t(`pb_theme_${theme.id}_desc`, theme.desc)}</span>
-                            </div>
-                          </div>
-                          {isSelected && <CheckCircle size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 5. Display Toggles */}
-                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-xs font-black text-slate-800 dark:text-white block">
-                    {t('pb_display_components', 'مكونات القراءة المعروضة:')}
-                  </span>
-
-                  <div className="space-y-2">
-                    {[
-                      { key: 'showIbnHisham', label: 'اقتباسات سيرة ابن هشام والتراجم التاريخية' },
-                      { key: 'showVerses', label: 'الآيات القرآنية والاستشهادات الشريفة' },
-                      { key: 'showLessons', label: 'الدروس والعبر المستفادة من كل محطة' },
-                      { key: 'showHistoricalDetails', label: 'التوثيقات التاريخية والأعلام والمواقع' },
-                    ].map(toggle => {
-                      const val = seerahSettings[toggle.key as keyof SeerahSettings] as boolean;
-                      return (
-                        <label 
-                          key={toggle.key}
-                          className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer hover:bg-slate-100/80 transition-all"
-                        >
-                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                            {t(`pb_toggle_${({ showIbnHisham: 'ibn_hisham', showVerses: 'verses', showLessons: 'lessons', showHistoricalDetails: 'historical' } as Record<string, string>)[toggle.key]}`, toggle.label)}
-                          </span>
-                          <input 
-                            type="checkbox"
-                            checked={val}
-                            onChange={(e) => setSeerahSettings(s => ({ ...s, [toggle.key]: e.target.checked }))}
-                            className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
-                <button
-                  onClick={() => setSeerahSettings(DEFAULT_SEERAH_SETTINGS)}
-                  className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw size={14} />
-                  <span>{t('pb_reset_defaults', 'الضبط الافتراضي')}</span>
-                </button>
-
-                <button
-                  onClick={() => setShowSettingsModal(false)}
-                  className="px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/20 transition-all cursor-pointer flex items-center gap-2"
-                >
-                  <Check size={16} />
-                  <span>{t('pb_save_apply', 'حفظ وتطبيق')}</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-      , document.body)}
+{settingsModalPortal}
     </div>
   );
 };

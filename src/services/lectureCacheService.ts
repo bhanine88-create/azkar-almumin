@@ -1,3 +1,4 @@
+import { validateAndNormalizeAudioBlob, matchAudioInCache } from '../utils/audioValidation';
 import { freeUpLocalStorageSpace, formatBytes, AudioDownloadProgressDetails } from './audioCacheService';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../utils/storage";
 import { createAudioBlobUrl } from "../lib/audioBlobUrls";
@@ -22,8 +23,8 @@ export const lectureCacheService = {
   async isAudioCached(url: string): Promise<boolean> {
     try {
       const cache = await this.getCache();
-      const response = await cache.match(url);
-      return !!response;
+      const response = await matchAudioInCache(cache, url);
+      return !!response && !!(await validateAndNormalizeAudioBlob(await response.blob()));
     } catch (e) {
       return false;
     }
@@ -139,7 +140,7 @@ export const lectureCacheService = {
         downloadedAt: Date.now(),
       };
       
-      this.saveMetadata(metadata);
+      if (!(await validateAndNormalizeAudioBlob(blob))) throw new Error('INVALID_AUDIO_BLOB');
       
       const cacheResponse = new Response(blob, {
         headers: {
@@ -150,6 +151,7 @@ export const lectureCacheService = {
       });
       
       await cache.put(url, cacheResponse);
+      this.saveMetadata(metadata);
     } catch (err: any) {
       if (err.name === 'AbortError' || err.message === 'AbortError') {
         throw err;
@@ -162,9 +164,10 @@ export const lectureCacheService = {
   async getCachedAudioUrl(url: string): Promise<string | null> {
     try {
       const cache = await this.getCache();
-      const response = await cache.match(url);
+      const response = await matchAudioInCache(cache, url);
       if (response) {
-        const blob = await response.blob();
+        const blob = await validateAndNormalizeAudioBlob(await response.blob());
+        if (!blob) return null;
         return memoryManager.registerBlobUrl(createAudioBlobUrl(blob), 'cached-lecture');
       }
       return null;

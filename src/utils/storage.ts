@@ -70,7 +70,7 @@ export const safeLocalStorageSetItem = (key: string, value: string | null): bool
         const keysToRemove: string[] = [];
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k) {
+          if (k && !k.endsWith('-audio-cache-meta')) {
             if (
               k.includes('surah-cache-') ||
               k.includes('cache') ||

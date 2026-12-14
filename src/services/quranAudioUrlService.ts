@@ -1,3 +1,4 @@
+import { canTryBackendProxy } from '../utils/audioValidation';
 /**
  * Unified high-speed Quran Audio URL resolver.
  * 
@@ -16,6 +17,8 @@ export function getSurahAudioUrl(reciter: any, surahNumber: number): string {
   if (reciter.surahUrls && reciter.surahUrls[surahNumber]) {
     return reciter.surahUrls[surahNumber];
   }
+
+  if (reciter.surahUrls) return '';
 
   // 2. High-speed QuranicAudio BunnyCDN (ultra-fast, global edge caching, full CORS)
   if (reciter.audioPath) {
@@ -75,7 +78,7 @@ export function getSurahAudioFallbacks(reciter: any, surahNumber: number, primar
   }
 
   // Safe server proxy fallback if direct connection is blocked by client ISP or CORS
-  if (primaryUrl && !primaryUrl.startsWith('/api/proxy')) {
+  if (canTryBackendProxy() && primaryUrl && !primaryUrl.startsWith('/api/proxy')) {
     fallbacks.push(`/api/proxy-download?url=${encodeURIComponent(primaryUrl)}&filename=${surahNumPadded}.mp3`);
   }
 
